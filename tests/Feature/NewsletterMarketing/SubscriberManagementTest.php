@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\NewsletterMarketing;
 
+use App\Http\Controllers\NewsletterController;
 use App\Models\AuditLog;
 use App\Models\NewsletterSubscriber;
 use App\Modules\Newsletter\Actions\Subscribers\ImportSubscribersAction;
@@ -24,6 +25,7 @@ use Database\Seeders\EmailTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
+use Tests\Feature\Newsletter\SignsUpForNewsletter;
 use Tests\TestCase;
 
 /**
@@ -33,6 +35,7 @@ class SubscriberManagementTest extends TestCase
 {
     use InteractsWithNewsletter;
     use RefreshDatabase;
+    use SignsUpForNewsletter;
 
     protected function setUp(): void
     {
@@ -202,18 +205,22 @@ class SubscriberManagementTest extends TestCase
 
         // Hard bounce with no subscriber row: the form refuses it.
         $list->suppress('ghost@example.com', SuppressionReason::HardBounce);
-        $this->post('/newsletter/subscribe', ['email' => 'ghost@example.com'])->assertSessionHas('newsletter_status', fn (string $message): bool => str_contains($message, 'unable'));
+        // Same generic message as any signup — never reveals the suppression.
+        $this->signUp(['email' => 'ghost@example.com'])->assertSessionHas('newsletter_status', NewsletterController::GENERIC_SIGNUP_MESSAGE);
         $this->assertDatabaseMissing('newsletter_subscribers', ['email' => 'ghost@example.com']);
+        Mail::assertNothingSent();
 
         // A plain unsubscribe: the form allows it and confirming lifts it.
         $this->subscriber('back@example.com', ['status' => 'unsubscribed']);
         $list->suppress('back@example.com', SuppressionReason::Unsubscribed);
-        $this->post('/newsletter/subscribe', ['email' => 'back@example.com']);
+        $this->signUp(['email' => 'back@example.com']);
         $subscriber = NewsletterSubscriber::query()->where('email', 'back@example.com')->sole();
         $this->assertSame('pending', $subscriber->status);
 
         $subscriber->forceFill(['confirmation_token_hash' => hash('sha256', 'raw-token'), 'confirmation_expires_at' => now()->addHour()])->save();
         $this->get('/newsletter/confirm/raw-token')->assertOk();
+        $this->assertSame('pending', $subscriber->fresh()->status);
+        $this->post(route('newsletter.confirm.store'), ['token' => 'raw-token'])->assertOk();
 
         $this->assertSame('subscribed', $subscriber->fresh()->status);
         $this->assertFalse($list->isSuppressed('back@example.com'));

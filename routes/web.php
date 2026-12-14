@@ -75,16 +75,25 @@ Route::get('/internal/beta-auth-check', [BetaAccessController::class, 'authCheck
 // Public newsletter signup (footer form) — double opt-in: this saves the
 // subscriber as `pending` and sends the "newsletter_confirmation" Email
 // Template (docs/ARCHITECTURE.md §16.5/§16.6) via TemplatedMailer; the
-// confirm link below is what actually subscribes them. Throttled the same
-// as contact/registration — the honeypot in newsletter-form.blade.php is the
-// other spam defense (see NewsletterController's own docblock).
+// confirmation below is what actually subscribes them. Per-IP limits come
+// from the 'newsletter-subscribe' limiter (AppServiceProvider); the
+// honeypot, time trap and per-address email caps are the other spam
+// defenses (see NewsletterController's own docblock).
 Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])
-    ->middleware(['web', 'throttle:6,1'])
+    ->middleware(['web', 'throttle:newsletter-subscribe'])
     ->name('newsletter.subscribe');
 
-Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'confirm'])
+// Two-step confirmation: the emailed GET link only shows a page with an
+// explicit "Confirm subscription" button (read-only — email security
+// scanners prefetch links), and that button's CSRF-protected POST is the
+// only thing that subscribes. The token travels in the POST body.
+Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'show'])
     ->middleware(['web', 'throttle:10,1'])
     ->name('newsletter.confirm');
+
+Route::post('/newsletter/confirm', [NewsletterController::class, 'confirm'])
+    ->middleware(['web', 'throttle:newsletter-confirm'])
+    ->name('newsletter.confirm.store');
 
 // SES/SNS bounce+complaint feedback loop (docs/SES-SNS-SETUP.md) — a
 // technical, backend-only webhook called by Amazon SNS, not a visitor-facing

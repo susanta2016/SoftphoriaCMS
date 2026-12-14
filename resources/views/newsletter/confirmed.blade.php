@@ -12,9 +12,9 @@
             <h1 class="mt-6 font-serif text-3xl text-brand-navy sm:text-4xl">Subscription Confirmed</h1>
             <p class="mt-4 text-base leading-relaxed text-brand-navy/80">You're all set — you'll now receive our newsletter.</p>
         @else
-            <h1 class="font-serif text-3xl text-brand-navy sm:text-4xl">Link Invalid or Expired</h1>
+            <h1 class="font-serif text-3xl text-brand-navy sm:text-4xl">We Couldn't Confirm This Subscription</h1>
             <p class="mt-4 text-base leading-relaxed text-brand-navy/80">
-                This confirmation link is invalid, has already been used, or has expired. Submit your email through the newsletter signup form again to receive a new link.
+                This confirmation link is invalid, has already been used, or has expired. If you've already confirmed, you're all set. Otherwise, submit your email through the newsletter signup form again to receive a new link.
             </p>
 
             <a href="{{ route('home') }}" class="mt-6 inline-block rounded-md bg-brand-gold px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-gold-light">

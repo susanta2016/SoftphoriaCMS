@@ -42,6 +42,27 @@ class SuppressionList
         return $suppression !== null && $suppression->reason !== SuppressionReason::Unsubscribed;
     }
 
+    /**
+     * The suppression that stops *transactional* email to this address
+     * (TemplatedMailer::send()), or null when it may be sent. Only
+     * deliverability/abuse reasons count (config
+     * newsletter.transactional_suppression.reasons) — a plain unsubscribe or
+     * an admin's marketing suppression must never cut someone off from
+     * their own account email.
+     */
+    public function blockingTransactionalEmail(string $email): ?SuppressionReason
+    {
+        if (! config('newsletter.transactional_suppression.enabled', true)) {
+            return null;
+        }
+
+        $reason = $this->find($email)?->reason;
+
+        return $reason !== null && in_array($reason->value, (array) config('newsletter.transactional_suppression.reasons', []), true)
+            ? $reason
+            : null;
+    }
+
     public function suppress(string $email, SuppressionReason $reason, ?string $detail = null, ?User $by = null): NewsletterSuppression
     {
         $email = NewsletterSubscriber::normalizeEmail($email);

@@ -4,10 +4,12 @@ namespace App\Shared\Services\Notifications;
 
 use App\Enums\EmailRecipientType;
 use App\Models\EmailTemplate;
+use App\Modules\Newsletter\Support\SuppressionList;
 use App\Shared\Mail\BrandedEmailLayout;
 use App\Shared\Mail\TemplatedNotificationMail;
 use App\Shared\Services\Settings\MailSettingsApplier;
 use App\Shared\Services\Settings\SettingsRepository;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -25,6 +27,7 @@ class TemplatedMailer
         private readonly MailSettingsApplier $mailSettings,
         private readonly SettingsRepository $settings,
         private readonly BrandedEmailLayout $layout,
+        private readonly SuppressionList $suppressions,
     ) {}
 
     /**
@@ -32,10 +35,29 @@ class TemplatedMailer
      * a template being off must never throw or block the caller's own
      * workflow.
      *
+     * Also silently skips a recipient on the global suppression list for a
+     * deliverability/abuse reason (hard or repeated soft bounce, spam
+     * complaint, invalid address — see
+     * SuppressionList::blockingTransactionalEmail()). Mail to those
+     * addresses can't arrive or costs SES sender reputation, and the public
+     * forms that trigger email here would otherwise let anyone keep mailing
+     * an address that already complained. The log line never contains the
+     * address.
+     *
      * @param  array<string, string>  $variables
      */
     public function send(string $notificationKey, EmailRecipientType $recipientType, string $to, array $variables = []): void
     {
+        if (! in_array($notificationKey, (array) config('newsletter.transactional_suppression.exempt_templates', []), true)
+            && ($reason = $this->suppressions->blockingTransactionalEmail($to)) !== null) {
+            Log::info('Templated email skipped: recipient is on the suppression list', [
+                'notification_key' => $notificationKey,
+                'suppression_reason' => $reason->value,
+            ]);
+
+            return;
+        }
+
         $mailable = $this->renderAsMailable($notificationKey, $recipientType, $variables);
 
         if ($mailable === null) {

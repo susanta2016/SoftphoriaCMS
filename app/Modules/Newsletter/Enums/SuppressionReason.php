@@ -13,6 +13,8 @@ enum SuppressionReason: string implements HasLabel
 {
     case Unsubscribed = 'unsubscribed';
     case HardBounce = 'hard_bounce';
+    // Repeated SES transient bounces (config('newsletter.soft_bounces')).
+    case SoftBounce = 'soft_bounce';
     case Complaint = 'complaint';
     case Invalid = 'invalid';
     case Admin = 'admin';
@@ -22,6 +24,7 @@ enum SuppressionReason: string implements HasLabel
         return match ($this) {
             self::Unsubscribed => 'Unsubscribed',
             self::HardBounce => 'Hard bounce',
+            self::SoftBounce => 'Repeated soft bounces',
             self::Complaint => 'Spam complaint',
             self::Invalid => 'Invalid address',
             self::Admin => 'Suppressed by admin',
@@ -35,7 +38,7 @@ enum SuppressionReason: string implements HasLabel
     {
         return match ($this) {
             self::Unsubscribed => SubscriberStatus::Unsubscribed,
-            self::HardBounce => SubscriberStatus::Bounced,
+            self::HardBounce, self::SoftBounce => SubscriberStatus::Bounced,
             self::Complaint => SubscriberStatus::Complained,
             self::Invalid => SubscriberStatus::Invalid,
             self::Admin => SubscriberStatus::Suppressed,

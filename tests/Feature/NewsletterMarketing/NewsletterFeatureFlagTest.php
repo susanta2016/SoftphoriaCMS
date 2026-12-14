@@ -22,6 +22,7 @@ use App\Modules\Newsletter\Services\CampaignLifecycle;
 use App\Modules\Newsletter\Services\NewsletterDeliveryService;
 use App\Modules\Newsletter\Support\RecipientResolver;
 use App\Modules\Newsletter\Support\RenderedEmail;
+use App\Shared\Support\Spam\FormTimeTrap;
 use Database\Seeders\EmailTemplateSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Newsletter\SignsUpForNewsletter;
 use Tests\TestCase;
 
 /**
@@ -40,6 +42,7 @@ class NewsletterFeatureFlagTest extends TestCase
 {
     use InteractsWithNewsletter;
     use RefreshDatabase;
+    use SignsUpForNewsletter;
 
     public function test_the_module_is_disabled_by_default(): void
     {
@@ -264,7 +267,10 @@ class NewsletterFeatureFlagTest extends TestCase
         $this->seed(EmailTemplateSeeder::class);
         Mail::fake();
 
-        $this->post('/newsletter/subscribe', ['email' => 'visitor@example.com'])->assertRedirect();
+        $this->post('/newsletter/subscribe', [
+            'email' => 'visitor@example.com',
+            FormTimeTrap::FIELD => $this->agedTimeTrapToken(),
+        ])->assertRedirect();
 
         $this->assertSame('pending', NewsletterSubscriber::query()->where('email', 'visitor@example.com')->value('status'));
     }

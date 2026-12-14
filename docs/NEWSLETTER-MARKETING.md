@@ -204,6 +204,16 @@ Manual: set the flag in `.env`, `NEWSLETTER_MAILER=log` (emails land in
 `storage/logs/laravel.log`), run `php artisan queue:work` and
 `php artisan schedule:work` (or `newsletter:dispatch-due` by hand).
 
+## 7a. Public signup and suppression (2026-12-15)
+
+The footer signup is now a two-step double opt-in (GET shows a button, only
+the CSRF-protected POST confirms), `consented_at` is the signup time and is
+never overwritten by confirmation, and SES hard bounces / repeated soft
+bounces / complaints also stop *transactional* email via
+`TemplatedMailer::send()`. Full details, email inventory and deploy steps:
+`docs/NEWSLETTER-SIGNUP-DOUBLE-OPT-IN.md`; feedback loop:
+`docs/SES-SNS-SETUP.md`. Read-only audit: `php artisan newsletter:audit-subscribers`.
+
 ## 8. Known limitations
 
 - Sender-domain verification is declared by `NEWSLETTER_ALLOWED_SENDER_DOMAINS`;

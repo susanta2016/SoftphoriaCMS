@@ -58,6 +58,20 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perDay(20)->by("{$prefix}-day:".$request->ip()),
             ]);
         }
+
+        // Newsletter signup: footer form on every page, so a little more
+        // generous per minute, but capped per hour/day so one IP can't
+        // drive a flood of confirmation emails (per-address caps live in
+        // SubscribeToNewsletterAction). Values: config/newsletter.php.
+        RateLimiter::for('newsletter-subscribe', fn (Request $request): array => [
+            Limit::perMinute((int) config('newsletter.signup_limits.per_minute', 6))->by('newsletter-1m:'.$request->ip()),
+            Limit::perHour((int) config('newsletter.signup_limits.per_hour', 20))->by('newsletter-1h:'.$request->ip()),
+            Limit::perDay((int) config('newsletter.signup_limits.per_day', 50))->by('newsletter-day:'.$request->ip()),
+        ]);
+
+        // The explicit confirmation POST (token guessing is infeasible —
+        // 64 random chars — this just bounds load).
+        RateLimiter::for('newsletter-confirm', fn (Request $request): Limit => Limit::perMinute(10)->by('newsletter-confirm:'.$request->ip()));
     }
 
     /**

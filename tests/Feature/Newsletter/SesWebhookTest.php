@@ -3,9 +3,13 @@
 namespace Tests\Feature\Newsletter;
 
 use App\Models\NewsletterSubscriber;
+use App\Modules\Newsletter\Enums\SuppressionReason;
+use App\Modules\Newsletter\Models\NewsletterSuppression;
+use App\Modules\Newsletter\Support\SuppressionList;
 use Aws\Sns\Message;
 use Aws\Sns\MessageValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -224,6 +228,113 @@ class SesWebhookTest extends TestCase
 
         $response->assertOk();
         $this->assertSame(0, NewsletterSubscriber::query()->count());
+    }
+
+    private function bounceMessage(string $email, string $type, ?string $feedbackId = null, ?string $subType = null): array
+    {
+        return $this->signedSnsMessage([
+            'Message' => json_encode([
+                'notificationType' => 'Bounce',
+                'mail' => ['messageId' => 'ses-'.uniqid()],
+                'bounce' => array_filter([
+                    'bounceType' => $type,
+                    'bounceSubType' => $subType ?? ($type === 'Permanent' ? 'General' : 'MailboxFull'),
+                    'feedbackId' => $feedbackId,
+                    'timestamp' => now()->toIso8601String(),
+                    'bouncedRecipients' => [['emailAddress' => $email]],
+                ]),
+            ]),
+        ]);
+    }
+
+    public function test_the_same_ses_event_via_two_sns_messages_is_processed_once(): void
+    {
+        // SES can publish one event through both an identity notification
+        // and a configuration-set destination: same feedbackId, different
+        // SNS MessageId.
+        $this->postSnsMessage($this->bounceMessage('dup@example.com', 'Transient', 'feedback-1'))->assertOk();
+        $this->postSnsMessage($this->bounceMessage('dup@example.com', 'Transient', 'feedback-1'))->assertOk();
+
+        $this->assertSame(1, DB::table('ses_feedback_events')->count());
+    }
+
+    public function test_a_redelivered_complaint_is_idempotent(): void
+    {
+        NewsletterSubscriber::query()->create(['email' => 'twice@example.com', 'status' => 'subscribed']);
+
+        $data = $this->signedSnsMessage([
+            'Message' => json_encode([
+                'notificationType' => 'Complaint',
+                'complaint' => [
+                    'feedbackId' => 'complaint-1',
+                    'complainedRecipients' => [['emailAddress' => 'twice@example.com']],
+                ],
+            ]),
+        ]);
+
+        $this->postSnsMessage($data)->assertOk();
+        $this->postSnsMessage($data)->assertOk();
+
+        $this->assertSame('complained', NewsletterSubscriber::query()->sole()->status);
+        $this->assertSame(1, NewsletterSuppression::query()->count());
+        $this->assertSame(1, DB::table('ses_feedback_events')->count());
+    }
+
+    public function test_the_ledger_never_stores_the_address(): void
+    {
+        $this->postSnsMessage($this->bounceMessage('private@example.com', 'Permanent', 'feedback-2'))->assertOk();
+
+        $row = (array) DB::table('ses_feedback_events')->sole();
+        $this->assertStringNotContainsString('private@example.com', json_encode($row));
+        $this->assertSame(hash('sha256', 'private@example.com'), $row['recipient_hash']);
+    }
+
+    public function test_a_hard_bounce_for_a_non_subscriber_is_still_globally_suppressed(): void
+    {
+        // e.g. a registration verification email that bounced.
+        $this->postSnsMessage($this->bounceMessage('registrant@example.com', 'Permanent'))->assertOk();
+
+        $this->assertSame(SuppressionReason::HardBounce, NewsletterSuppression::query()->sole()->reason);
+        $this->assertSame(0, NewsletterSubscriber::query()->count());
+    }
+
+    public function test_repeated_soft_bounces_suppress_the_address(): void
+    {
+        config(['newsletter.soft_bounces.threshold' => 3, 'newsletter.soft_bounces.window_days' => 30]);
+        NewsletterSubscriber::query()->create(['email' => 'full@example.com', 'status' => 'subscribed']);
+
+        $this->postSnsMessage($this->bounceMessage('full@example.com', 'Transient', 'soft-1'))->assertOk();
+        $this->postSnsMessage($this->bounceMessage('full@example.com', 'Undetermined', 'soft-2'))->assertOk();
+        $this->assertSame('subscribed', NewsletterSubscriber::query()->sole()->status);
+        $this->assertSame(0, NewsletterSuppression::query()->count());
+
+        $this->postSnsMessage($this->bounceMessage('full@example.com', 'Transient', 'soft-3'))->assertOk();
+
+        $subscriber = NewsletterSubscriber::query()->sole();
+        $this->assertSame('bounced', $subscriber->status);
+        $this->assertSame('soft_bounce', $subscriber->ses_event_type);
+        $this->assertSame(SuppressionReason::SoftBounce, NewsletterSuppression::query()->sole()->reason);
+    }
+
+    public function test_soft_bounces_outside_the_window_do_not_count(): void
+    {
+        config(['newsletter.soft_bounces.threshold' => 2, 'newsletter.soft_bounces.window_days' => 30]);
+
+        $this->postSnsMessage($this->bounceMessage('old@example.com', 'Transient', 'old-1'))->assertOk();
+        $this->travel(31)->days();
+        $this->postSnsMessage($this->bounceMessage('old@example.com', 'Transient', 'old-2'))->assertOk();
+
+        $this->assertSame(0, NewsletterSuppression::query()->count());
+    }
+
+    public function test_a_soft_bounce_never_downgrades_a_complaint(): void
+    {
+        config(['newsletter.soft_bounces.threshold' => 1]);
+        app(SuppressionList::class)->suppress('worse@example.com', SuppressionReason::Complaint);
+
+        $this->postSnsMessage($this->bounceMessage('worse@example.com', 'Transient', 'soft-x'))->assertOk();
+
+        $this->assertSame(SuppressionReason::Complaint, NewsletterSuppression::query()->sole()->reason);
     }
 
     public function test_a_malformed_ses_event_is_handled_safely(): void

@@ -25,8 +25,11 @@
             non-empty submission here rather than saving/emailing anything. --}}
             <div class="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
                 <label for="{{ $idPrefix }}-hp-website">Website</label>
-                <input type="text" id="{{ $idPrefix }}-hp-website" name="hp_website" tabindex="-1" autocomplete="off">
+                <input type="text" id="{{ $idPrefix }}-hp-website" name="hp_website" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore>
             </div>
+
+            {{-- Time trap: when this form was served (encrypted) — see FormTimeTrap / NewsletterController::subscribe(). --}}
+            <input type="hidden" name="{{ \App\Shared\Support\Spam\FormTimeTrap::FIELD }}" value="{{ app(\App\Shared\Support\Spam\FormTimeTrap::class)->issue() }}">
 
             <div @class([
                 'flex overflow-hidden rounded-md border bg-white',

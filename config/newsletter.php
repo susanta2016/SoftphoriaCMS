@@ -93,4 +93,57 @@ return [
     // Queue the campaign jobs run on (the existing worker listens to "default").
     'queue' => env('NEWSLETTER_QUEUE', 'default'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Public signup double opt-in (always on, not gated by `enabled`)
+    |--------------------------------------------------------------------------
+    |
+    | `token_ttl_hours`: how long an emailed confirmation link stays valid.
+    | `resend_*`: caps on confirmation emails per address, whoever submits
+    | the form — so a pending address can never be mail-bombed through the
+    | signup form. A capped request still gets the generic response and
+    | keeps the link already sent (no new token).
+    */
+    'confirmation' => [
+        'token_ttl_hours' => (int) env('NEWSLETTER_CONFIRMATION_TTL_HOURS', 48),
+        'resend_cooldown_minutes' => 15,
+        'resend_max_per_day' => 3,
+    ],
+
+    /*
+    | Signup form limits per visitor IP (on top of the honeypot and time
+    | trap): per minute, per hour and per day.
+    */
+    'signup_limits' => [
+        'per_minute' => 6,
+        'per_hour' => 20,
+        'per_day' => 50,
+    ],
+
+    /*
+    | SES transient ("soft") bounces never suppress an address on their own.
+    | `threshold` of them within `window_days` does (reason soft_bounce), so
+    | a dead-but-not-hard-bouncing mailbox isn't mailed forever.
+    */
+    'soft_bounces' => [
+        'threshold' => 3,
+        'window_days' => 30,
+    ],
+
+    /*
+    | Transactional email (everything sent through TemplatedMailer::send():
+    | registration, verification, contact autoreplies, newsletter
+    | confirmation…) is skipped for an address on the suppression list for
+    | one of these reasons — mail to a hard-bounced address can't arrive, and
+    | mail to someone who reported us as spam costs reputation. A plain
+    | unsubscribe or an admin marketing suppression never blocks it.
+    | `exempt_templates`: notification keys always sent regardless.
+    | Password reset is built through renderAsMailable() and is never gated.
+    */
+    'transactional_suppression' => [
+        'enabled' => (bool) env('TRANSACTIONAL_SUPPRESSION_ENABLED', true),
+        'reasons' => ['hard_bounce', 'soft_bounce', 'complaint', 'invalid'],
+        'exempt_templates' => [],
+    ],
+
 ];

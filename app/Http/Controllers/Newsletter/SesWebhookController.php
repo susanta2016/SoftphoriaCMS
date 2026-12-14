@@ -6,6 +6,7 @@ use App\Actions\Newsletter\Webhook\HandleSesBounceAction;
 use App\Actions\Newsletter\Webhook\HandleSesComplaintAction;
 use App\Http\Controllers\Controller;
 use App\Modules\Newsletter\Actions\HandleSesCampaignEventAction;
+use App\Shared\Support\Logging\SafeExceptionContext;
 use Aws\Sns\Exception\InvalidSnsMessageException;
 use Aws\Sns\Message;
 use Aws\Sns\MessageValidator;
@@ -123,18 +124,34 @@ class SesWebhookController extends Controller
             'event_type' => $eventType,
         ]);
 
-        match ($eventType) {
-            'Bounce' => $this->handleBounce->handle($sesEvent),
-            'Complaint' => $this->handleComplaint->handle($sesEvent),
-            'Delivery', 'Open', 'Click', 'Reject', 'DeliveryDelay', 'Rendering Failure', 'Send' => null,
-            default => Log::info('Newsletter SES webhook: unsupported event type ignored', [
-                'event_type' => $eventType,
-            ]),
-        };
+        $snsMessageId = isset($message['MessageId']) ? (string) $message['MessageId'] : null;
 
-        // Newsletter Marketing campaign reporting (delivery, bounce,
-        // complaint, open, click…) — a no-op for non-campaign mail.
-        $this->handleCampaignEvent->handle($sesEvent);
+        // A processing failure is logged with the message id and rethrown:
+        // the 500 makes SNS retry the delivery, and the ledger
+        // (SesFeedbackLedger) keeps a retry from double-counting whatever
+        // part already succeeded.
+        try {
+            match ($eventType) {
+                'Bounce' => $this->handleBounce->handle($sesEvent, $snsMessageId),
+                'Complaint' => $this->handleComplaint->handle($sesEvent, $snsMessageId),
+                'Delivery', 'Open', 'Click', 'Reject', 'DeliveryDelay', 'Rendering Failure', 'Send' => null,
+                default => Log::info('Newsletter SES webhook: unsupported event type ignored', [
+                    'event_type' => $eventType,
+                ]),
+            };
+
+            // Newsletter Marketing campaign reporting (delivery, bounce,
+            // complaint, open, click…) — a no-op for non-campaign mail.
+            $this->handleCampaignEvent->handle($sesEvent);
+        } catch (Throwable $exception) {
+            Log::error('Newsletter SES webhook: failed to process notification', [
+                'message_id' => $snsMessageId,
+                'event_type' => $eventType,
+                ...SafeExceptionContext::from($exception),
+            ]);
+
+            throw $exception;
+        }
 
         return response('OK', 200);
     }
