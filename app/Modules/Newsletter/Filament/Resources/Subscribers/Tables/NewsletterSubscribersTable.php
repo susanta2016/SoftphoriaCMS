@@ -3,6 +3,7 @@
 namespace App\Modules\Newsletter\Filament\Resources\Subscribers\Tables;
 
 use App\Models\NewsletterSubscriber;
+use App\Modules\Newsletter\Actions\Subscribers\ExportSubscribersAction;
 use App\Modules\Newsletter\Enums\SubscriberStatus;
 use App\Modules\Newsletter\Models\NewsletterGroup;
 use App\Modules\Newsletter\Support\NewsletterFeature;
@@ -19,6 +20,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class NewsletterSubscribersTable
 {
@@ -81,6 +84,20 @@ class NewsletterSubscribersTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('exportSelectedCsv')
+                        ->label('Export selected (CSV)')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->fetchSelectedRecords(false)
+                        ->deselectRecordsAfterCompletion()
+                        ->action(fn (Builder $selectedRecordsQuery): StreamedResponse|BinaryFileResponse => app(ExportSubscribersAction::class)
+                            ->handle($selectedRecordsQuery, ExportSubscribersAction::FORMAT_CSV)),
+                    BulkAction::make('exportSelectedXlsx')
+                        ->label('Export selected (Excel)')
+                        ->icon(Heroicon::OutlinedTableCells)
+                        ->fetchSelectedRecords(false)
+                        ->deselectRecordsAfterCompletion()
+                        ->action(fn (Builder $selectedRecordsQuery): StreamedResponse|BinaryFileResponse => app(ExportSubscribersAction::class)
+                            ->handle($selectedRecordsQuery, ExportSubscribersAction::FORMAT_XLSX)),
                     BulkAction::make('addToGroup')
                         ->label('Add to group')
                         ->icon(Heroicon::OutlinedUserPlus)

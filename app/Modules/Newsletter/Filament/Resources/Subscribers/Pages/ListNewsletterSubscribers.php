@@ -3,12 +3,14 @@
 namespace App\Modules\Newsletter\Filament\Resources\Subscribers\Pages;
 
 use App\Models\User;
+use App\Modules\Newsletter\Actions\Subscribers\ExportSubscribersAction;
 use App\Modules\Newsletter\Actions\Subscribers\ImportSubscribersAction;
 use App\Modules\Newsletter\Exceptions\NewsletterException;
 use App\Modules\Newsletter\Filament\Resources\Subscribers\NewsletterSubscriberResource;
 use App\Modules\Newsletter\Models\NewsletterGroup;
 use App\Modules\Newsletter\Support\NewsletterFeature;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
@@ -19,6 +21,8 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListNewsletterSubscribers extends ListRecords
 {
@@ -27,9 +31,35 @@ class ListNewsletterSubscribers extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            $this->exportActions(),
             $this->importAction(),
             CreateAction::make(),
         ];
+    }
+
+    /**
+     * "Export" downloads every subscriber matching the table's current
+     * search and filters (e.g. Status = Subscribed) as CSV or Excel
+     * (ExportSubscribersAction).
+     */
+    private function exportActions(): ActionGroup
+    {
+        return ActionGroup::make([
+            Action::make('exportCsv')
+                ->label('Export as CSV')
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->action(fn (): StreamedResponse|BinaryFileResponse => app(ExportSubscribersAction::class)
+                    ->handle($this->getFilteredSortedTableQuery(), ExportSubscribersAction::FORMAT_CSV)),
+            Action::make('exportXlsx')
+                ->label('Export as Excel')
+                ->icon(Heroicon::OutlinedTableCells)
+                ->action(fn (): StreamedResponse|BinaryFileResponse => app(ExportSubscribersAction::class)
+                    ->handle($this->getFilteredSortedTableQuery(), ExportSubscribersAction::FORMAT_XLSX)),
+        ])
+            ->label('Export')
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->color('gray')
+            ->button();
     }
 
     /**
