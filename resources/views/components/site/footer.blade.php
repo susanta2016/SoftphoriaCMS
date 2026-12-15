@@ -145,8 +145,10 @@
                             {{-- Honeypot — see NewsletterController::subscribe(). --}}
                             <div style="position:absolute;left:-9999px;height:0;width:0;overflow:hidden" aria-hidden="true">
                                 <label for="footer-newsletter-hp_website">Website</label>
-                                <input type="text" id="footer-newsletter-hp_website" name="hp_website" tabindex="-1" autocomplete="off">
+                                <input type="text" id="footer-newsletter-hp_website" name="hp_website" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore>
                             </div>
+                            {{-- Time trap: when this form was served (encrypted) — see FormTimeTrap / NewsletterController::subscribe(). --}}
+                            <input type="hidden" name="{{ \App\Shared\Support\Spam\FormTimeTrap::FIELD }}" value="{{ app(\App\Shared\Support\Spam\FormTimeTrap::class)->issue() }}">
                             <div @class([
                                 'flex overflow-hidden rounded-md border bg-white/5 transition focus-within:border-brand-accent-light',
                                 'border-red-400' => $errors->has('email'),

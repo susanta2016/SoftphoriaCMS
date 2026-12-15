@@ -35,11 +35,29 @@ Route::get('/', HomeController::class)->name('home');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/robots.txt', RobotsController::class)->name('robots');
 
-// Public newsletter signup (footer form) — sends the "newsletter_subscribed"
-// Email Template (docs/ARCHITECTURE.md §16.5/§16.6) via TemplatedMailer.
+// Public newsletter signup (footer/blog forms) — double opt-in: this saves
+// the subscriber as `pending` and sends the "newsletter_confirmation" Email
+// Template (docs/ARCHITECTURE.md §16.5/§16.6) via TemplatedMailer; the
+// confirmation below is what actually subscribes them. Per-IP limits come
+// from the 'newsletter-subscribe' limiter (AppServiceProvider); the
+// honeypot, time trap and per-address email caps are the other spam
+// defenses (see NewsletterController's own docblock).
 Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])
-    ->middleware(['web', 'feature:newsletter'])
+    ->middleware(['web', 'feature:newsletter', 'throttle:newsletter-subscribe'])
     ->name('newsletter.subscribe');
+
+// Two-step confirmation: the emailed GET link only shows a page with an
+// explicit "Confirm Subscription" button (read-only — email security
+// scanners prefetch links), and that button's CSRF-protected POST is the
+// only thing that subscribes. The token travels in the POST body. Not
+// gated by feature:newsletter, so links already emailed keep working.
+Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'show'])
+    ->middleware(['web', 'throttle:10,1'])
+    ->name('newsletter.confirm');
+
+Route::post('/newsletter/confirm', [NewsletterController::class, 'confirm'])
+    ->middleware(['web', 'throttle:newsletter-confirm'])
+    ->name('newsletter.confirm.store');
 
 // ADMIN-010: public Contact Us page + submission. Spam protection is a
 // honeypot field and a time trap (both silently discarded in the

@@ -26,12 +26,20 @@ class NewsletterSubscribersTable
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'subscribed' => 'success',
+                        'pending' => 'warning',
                         'unsubscribed' => 'danger',
                         default => 'gray',
                     })
                     ->sortable(),
                 TextColumn::make('consented_at')
-                    ->label('Subscribed at')
+                    ->label('Signed up at')
+                    ->dateTime()
+                    ->sortable()
+                    ->placeholder('—'),
+                // Double opt-in (2026-12-15): set only when the visitor
+                // pressed "Confirm Subscription" on the emailed link.
+                TextColumn::make('confirmed_at')
+                    ->label('Confirmed at')
                     ->dateTime()
                     ->sortable()
                     ->placeholder('—'),

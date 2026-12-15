@@ -1,6 +1,7 @@
 {{--
     Inline newsletter signup for blog pages — posts to the same
-    route('newsletter.subscribe') as the footer form (honeypot included).
+    route('newsletter.subscribe') as the footer form (honeypot and time trap
+    included).
     Only rendered when the Newsletter Signup feature and Blog Settings'
     newsletter box are both on.
 --}}
@@ -18,8 +19,9 @@
             @csrf
             <div style="position:absolute;left:-9999px;height:0;width:0;overflow:hidden" aria-hidden="true">
                 <label for="blog-nl-hp_website">Website</label>
-                <input type="text" id="blog-nl-hp_website" name="hp_website" tabindex="-1" autocomplete="off">
+                <input type="text" id="blog-nl-hp_website" name="hp_website" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore>
             </div>
+            <input type="hidden" name="{{ \App\Shared\Support\Spam\FormTimeTrap::FIELD }}" value="{{ app(\App\Shared\Support\Spam\FormTimeTrap::class)->issue() }}">
             <label for="blog-newsletter-email" class="sr-only">Email address</label>
             <div class="flex flex-col gap-3 sm:flex-row">
                 <input id="blog-newsletter-email" name="email" type="email" required maxlength="255" autocomplete="email" placeholder="you@company.com"

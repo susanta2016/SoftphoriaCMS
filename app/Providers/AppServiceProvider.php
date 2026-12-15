@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Enums\EmailRecipientType;
+use App\Http\Controllers\NewsletterController;
 use App\Shared\Services\Notifications\TemplatedMailer;
 use App\Shared\Support\Features\Features;
 use App\Shared\Support\Modules\ModuleRegistry;
@@ -44,6 +45,32 @@ class AppServiceProvider extends ServiceProvider
         $this->routeResetPasswordThroughEmailTemplates();
         $this->guardDestructiveMigrations();
         $this->limitSeoCheckerAudits();
+        $this->limitNewsletterSignups();
+    }
+
+    /**
+     * throttle:newsletter-subscribe — the signup form is on every page, so
+     * a little generous per minute, but capped per hour/day so one IP can't
+     * drive a flood of confirmation emails (per-address caps live in
+     * SubscribeToNewsletterAction). A throttled request gets the same
+     * generic response as every other outcome. Values: config/newsletter.php.
+     *
+     * throttle:newsletter-confirm — the explicit confirmation POST (token
+     * guessing is infeasible — 64 random chars — this just bounds load).
+     */
+    private function limitNewsletterSignups(): void
+    {
+        RateLimiter::for('newsletter-subscribe', function (Request $request): array {
+            $generic = fn () => NewsletterController::genericResponse();
+
+            return [
+                Limit::perMinute((int) config('newsletter.signup_limits.per_minute', 6))->by('newsletter-1m:'.$request->ip())->response($generic),
+                Limit::perHour((int) config('newsletter.signup_limits.per_hour', 20))->by('newsletter-1h:'.$request->ip())->response($generic),
+                Limit::perDay((int) config('newsletter.signup_limits.per_day', 50))->by('newsletter-day:'.$request->ip())->response($generic),
+            ];
+        });
+
+        RateLimiter::for('newsletter-confirm', fn (Request $request): Limit => Limit::perMinute(10)->by('newsletter-confirm:'.$request->ip()));
     }
 
     /**

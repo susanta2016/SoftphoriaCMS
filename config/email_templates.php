@@ -91,8 +91,26 @@ return [
         'variables' => ['user_name', 'site_name'],
     ],
 
+    // Double opt-in (2026-12-15): sent on signup; the link opens a page
+    // with a "Confirm Subscription" button. Nothing is subscribed until
+    // that button is pressed.
+    'newsletter_confirmation' => [
+        'label' => 'Newsletter Confirmation (Double Opt-In)',
+        'recipients' => ['user'],
+        'variables' => ['confirmation_url', 'site_name'],
+        'default_subject' => '{{site_name}} — Please Confirm Your Newsletter Subscription',
+        'default_html_body' => <<<'HTML'
+            <p>Hi,</p>
+            <p>Someone (hopefully you) asked to subscribe this email address to the {{site_name}} newsletter. To confirm, open the link below and press <strong>Confirm Subscription</strong>.</p>
+            <p style="margin:28px 0;text-align:center;"><a href="{{confirmation_url}}" class="button" style="display:inline-block;background-color:#2563eb;border:solid #2563eb;border-width:13px 28px;border-radius:8px;color:#ffffff;font-weight:600;line-height:20px;text-decoration:none;">Confirm My Subscription</a></p>
+            <p>This link expires in 48 hours. If you didn't sign up, simply ignore this email — you won't be subscribed and won't hear from us again.</p>
+            <p style="font-size:14px;line-height:22px;color:#64748b;">If the button doesn't work, copy and paste this link into your browser:<br><a href="{{confirmation_url}}" style="color:#2563eb;word-break:break-all;">{{confirmation_url}}</a></p>
+            HTML,
+    ],
+
+    // Sent once, only after the subscriber confirmed (welcome email).
     'newsletter_subscribed' => [
-        'label' => 'Newsletter Confirmation/Registration',
+        'label' => 'Newsletter Subscribed (Welcome)',
         'recipients' => ['user'],
         'variables' => ['subscriber_email', 'site_name'],
     ],
