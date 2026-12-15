@@ -2,13 +2,19 @@
 
 namespace App\Filament\Resources\NewsletterSubscribers\Tables;
 
+use App\Actions\Newsletter\ExportNewsletterSubscribersAction;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class NewsletterSubscribersTable
 {
@@ -62,6 +68,20 @@ class NewsletterSubscribersTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('exportSelectedCsv')
+                        ->label('Export selected (CSV)')
+                        ->icon(Heroicon::OutlinedDocumentText)
+                        ->fetchSelectedRecords(false)
+                        ->deselectRecordsAfterCompletion()
+                        ->action(fn (Builder $selectedRecordsQuery): StreamedResponse|BinaryFileResponse => app(ExportNewsletterSubscribersAction::class)
+                            ->handle($selectedRecordsQuery, ExportNewsletterSubscribersAction::FORMAT_CSV)),
+                    BulkAction::make('exportSelectedXlsx')
+                        ->label('Export selected (Excel)')
+                        ->icon(Heroicon::OutlinedTableCells)
+                        ->fetchSelectedRecords(false)
+                        ->deselectRecordsAfterCompletion()
+                        ->action(fn (Builder $selectedRecordsQuery): StreamedResponse|BinaryFileResponse => app(ExportNewsletterSubscribersAction::class)
+                            ->handle($selectedRecordsQuery, ExportNewsletterSubscribersAction::FORMAT_XLSX)),
                     DeleteBulkAction::make(),
                 ]),
             ])
