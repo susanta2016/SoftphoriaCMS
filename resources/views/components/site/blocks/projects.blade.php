@@ -20,7 +20,7 @@
             @php $itemMedia = $media->get($item['media_id'] ?? null); @endphp
             <article class="flex flex-col overflow-hidden rounded-xl border border-brand-navy/10 bg-white shadow-sm transition hover:shadow-md">
                 @if ($itemMedia)
-                    <img src="{{ \Illuminate\Support\Facades\Storage::disk($itemMedia->disk)->url($itemMedia->path) }}" alt="{{ $itemMedia->alt_text ?: '' }}" class="aspect-[16/10] w-full object-cover" loading="lazy">
+                    <x-media.picture :media="$itemMedia" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" alt="{{ $itemMedia->alt_text ?: '' }}" class="aspect-[16/10] w-full object-cover" loading="lazy"/>
                 @else
                     <div class="flex aspect-[16/10] w-full items-center justify-center bg-gradient-to-br from-brand-navy to-brand-accent text-white/85" aria-hidden="true">
                         <x-site.icon :name="($item['icon'] ?? null) ?: 'monitor'" :mono="true" class="h-14 w-14"/>

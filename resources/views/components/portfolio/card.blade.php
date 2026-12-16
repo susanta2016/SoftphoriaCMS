@@ -15,7 +15,7 @@
 <article class="group relative flex flex-col overflow-hidden rounded-xl border border-brand-line bg-white shadow-xs shadow-brand-navy/5 transition duration-300 hover:-translate-y-0.5 hover:border-brand-accent/35 hover:shadow-md hover:shadow-brand-navy/8">
     <div class="overflow-hidden">
         @if ($item->cover)
-            <img src="{{ \Illuminate\Support\Facades\Storage::disk($item->cover->disk)->url($item->cover->path) }}" alt="{{ $item->cover->alt_text ?: $item->title }}" class="{{ $aspect }} w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy" decoding="async">
+            <x-media.picture :media="$item->cover" sizes="(min-width: 1024px) 50vw, 100vw" alt="{{ $item->cover->alt_text ?: $item->title }}" class="{{ $aspect }} w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy" decoding="async"/>
         @else
             <div class="flex {{ $aspect }} w-full items-center justify-center bg-gradient-to-br from-brand-navy via-brand-navy-mid to-brand-royal text-white/85" aria-hidden="true">
                 <x-site.icon :name="$item->icon ?: 'monitor'" :mono="true" class="h-14 w-14"/>

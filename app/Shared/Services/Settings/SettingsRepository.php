@@ -3,6 +3,7 @@
 namespace App\Shared\Services\Settings;
 
 use App\Models\Setting;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 
 /**
@@ -17,12 +18,28 @@ use Illuminate\Support\Facades\Crypt;
  * `encrypted` round-trips through Laravel's Crypt facade so a value like
  * the SMTP password is never stored or read back in plaintext, everything
  * else is a plain string.
+ *
+ * Each group's rows are read once and kept for the rest of the request or
+ * queued job (a page used to run the same settings queries 15+ times).
+ * Values are still cast one key at a time, so reading a key never
+ * decrypts the group's other values. The cache is cleared by set(), by
+ * any Setting model save or delete, at the start of every request and
+ * queued job, after migrations, and when the application boots — see
+ * AppServiceProvider::boot().
  */
 class SettingsRepository
 {
+    /** @var array<string, Collection<string, Setting>> */
+    private static array $groups = [];
+
+    public static function flush(): void
+    {
+        self::$groups = [];
+    }
+
     public function get(string $group, string $key, mixed $default = null): mixed
     {
-        $setting = Setting::query()->forGroup($group)->where('key', $key)->first();
+        $setting = $this->rows($group)->get($key);
 
         if (! $setting) {
             return $default;
@@ -36,8 +53,8 @@ class SettingsRepository
      */
     public function all(string $group): array
     {
-        return Setting::query()->forGroup($group)->get()
-            ->mapWithKeys(fn (Setting $setting): array => [$setting->key => $this->cast($setting)])
+        return $this->rows($group)
+            ->map(fn (Setting $setting): mixed => $this->cast($setting))
             ->all();
     }
 
@@ -47,6 +64,16 @@ class SettingsRepository
             ['group' => $group, 'key' => $key],
             ['value' => $this->prepareForStorage($value, $type), 'type' => $type],
         );
+
+        self::flush();
+    }
+
+    /**
+     * @return Collection<string, Setting>
+     */
+    private function rows(string $group): Collection
+    {
+        return self::$groups[$group] ??= Setting::query()->forGroup($group)->orderBy('id')->get()->keyBy('key');
     }
 
     private function cast(Setting $setting): mixed

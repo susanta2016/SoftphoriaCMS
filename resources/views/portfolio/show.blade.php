@@ -55,7 +55,7 @@
                         <div class="relative">
                             <div class="absolute -inset-3 -z-10 rounded-[2rem] bg-gradient-to-br from-brand-accent-light/40 to-transparent blur-sm" aria-hidden="true"></div>
                             @if ($coverUrl)
-                                <img src="{{ $coverUrl }}" alt="{{ $item->cover->alt_text ?: $item->title }}" class="aspect-[16/10] w-full rounded-3xl bg-brand-navy object-cover shadow-2xl shadow-black/30" fetchpriority="high">
+                                <x-media.picture :media="$item->cover" sizes="(min-width: 1024px) 45vw, 100vw" alt="{{ $item->cover->alt_text ?: $item->title }}" class="aspect-[16/10] w-full rounded-3xl bg-brand-navy object-cover shadow-2xl shadow-black/30" fetchpriority="high"/>
                             @else
                                 <div class="flex aspect-[16/10] w-full items-center justify-center rounded-3xl border border-white/10 bg-gradient-to-br from-brand-navy via-brand-navy-mid to-brand-royal text-white/85 shadow-2xl shadow-black/30" aria-hidden="true">
                                     <x-site.icon :name="$item->icon ?: 'monitor'" :mono="true" class="h-20 w-20"/>

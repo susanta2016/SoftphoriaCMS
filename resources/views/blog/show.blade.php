@@ -71,8 +71,8 @@
 
             @if ($coverUrl)
                 <div class="mx-auto max-w-5xl px-4 sm:px-6">
-                    <img src="{{ $coverUrl }}" alt="{{ $post->cover->alt_text ?: $post->title }}" fetchpriority="high"
-                        class="aspect-[16/9] w-full rounded-3xl object-cover shadow-2xl shadow-brand-navy/10">
+                    <x-media.picture :media="$post->cover" sizes="(min-width: 1024px) 64rem, 100vw" alt="{{ $post->cover->alt_text ?: $post->title }}" fetchpriority="high"
+                        class="aspect-[16/9] w-full rounded-3xl object-cover shadow-2xl shadow-brand-navy/10"/>
                 </div>
             @endif
 

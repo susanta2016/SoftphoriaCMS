@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\EmailRecipientType;
 use App\Http\Controllers\NewsletterController;
 use App\Shared\Services\Notifications\TemplatedMailer;
+use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Features\Features;
 use App\Shared\Support\Modules\ModuleRegistry;
 use App\Tools\SeoChecker\DnsHostResolver;
@@ -13,8 +14,11 @@ use App\Tools\ToolRegistry;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Database\Events\MigrationEnded;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -46,6 +50,20 @@ class AppServiceProvider extends ServiceProvider
         $this->guardDestructiveMigrations();
         $this->limitSeoCheckerAudits();
         $this->limitNewsletterSignups();
+        $this->scopeSettingsCacheToEachRequest();
+    }
+
+    /**
+     * SettingsRepository keeps each settings group for the rest of a request
+     * or queued job. Clear it whenever a new one starts (and after
+     * migrations, which may write settings directly), so a value is never
+     * read from an earlier request, job or test.
+     */
+    private function scopeSettingsCacheToEachRequest(): void
+    {
+        SettingsRepository::flush();
+        $this->app->rebinding('request', fn () => SettingsRepository::flush());
+        Event::listen([JobProcessing::class, MigrationEnded::class, MigrationsEnded::class], fn () => SettingsRepository::flush());
     }
 
     /**

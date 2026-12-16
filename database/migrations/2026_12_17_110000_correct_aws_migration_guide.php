@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  *     customers on 7 November 2025 (AWS documentation, checked
  *     16 December 2026). AWS points new customers to AWS Transform and,
  *     for physical transfers, AWS Data Transfer Terminal.
+ *  4. "Softphoria's Cloud & DevOps team" becomes "Softphoria's Cloud &
+ *     DevOps services" (the business is a sole proprietorship).
  *
  * Each fix applies only if its original text is still there. The body
  * before the change is backed up; down() restores it unless the post
@@ -61,6 +63,10 @@ return new class extends Migration
             'faq_bulk_data' => [
                 '~and DataSync or the Snow Family for file and bulk data\.~u',
                 'and DataSync for file data, or AWS Data Transfer Terminal when data has to be moved physically.',
+            ],
+            'services_wording' => [
+                '~(Cloud (?:&amp;|&) DevOps) team(</a>)~u',
+                '$1 services$2',
             ],
         ];
     }

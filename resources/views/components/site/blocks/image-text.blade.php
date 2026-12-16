@@ -28,7 +28,7 @@
                     <div class="relative">
                         <div class="absolute -inset-2 rounded-[1.75rem] bg-gradient-to-br from-brand-accent-light to-brand-accent opacity-60 blur-md" aria-hidden="true"></div>
                         @if ($imageUrl)
-                            <img src="{{ $imageUrl }}" alt="{{ $image->alt_text ?: ($content['heading'] ?? '') }}" loading="lazy" class="relative aspect-square w-56 rounded-3xl object-cover ring-4 ring-white/15 sm:w-64">
+                            <x-media.picture :media="$image" sizes="14rem" alt="{{ $image->alt_text ?: ($content['heading'] ?? '') }}" loading="lazy" class="relative aspect-square w-56 rounded-3xl object-cover ring-4 ring-white/15 sm:w-64"/>
                         @else
                             <div class="relative flex aspect-square w-56 items-center justify-center rounded-3xl bg-white/10 text-6xl font-bold ring-4 ring-white/15 sm:w-64" aria-hidden="true">{{ $initials }}</div>
                         @endif
@@ -69,7 +69,7 @@
                         '-right-4 -bottom-4 sm:-right-6 sm:-bottom-6' => $style !== 'split-reverse',
                         '-bottom-4 -left-4 sm:-bottom-6 sm:-left-6' => $style === 'split-reverse',
                     ]) aria-hidden="true"></div>
-                    <img src="{{ $imageUrl }}" alt="{{ $image->alt_text ?: '' }}" loading="lazy" class="relative aspect-[4/3] w-full rounded-3xl object-cover shadow-xl shadow-brand-navy/10">
+                    <x-media.picture :media="$image" sizes="(min-width: 1024px) 50vw, 100vw" alt="{{ $image->alt_text ?: '' }}" loading="lazy" class="relative aspect-[4/3] w-full rounded-3xl object-cover shadow-xl shadow-brand-navy/10"/>
                 </div>
             @endif
             <div @class(['lg:col-span-2' => ! $imageUrl, 'max-w-3xl' => ! $imageUrl])>

@@ -56,6 +56,8 @@ class ContentQualityMigrationsTest extends TestCase
         $this->assertStringContainsString('href="/portfolio/enterprise-b2b-ecommerce-aws-platform"', $body);
         $this->assertStringContainsString('AWS Transform', $body);
         $this->assertStringContainsString('AWS Data Transfer Terminal', $body);
+        $this->assertStringContainsString('Cloud &amp; DevOps services</a>', $body);
+        $this->assertStringNotContainsString('DevOps team', $body);
         $this->assertStringContainsString('A practical, decision-focused guide', $body, 'the intro paragraph is kept');
         $this->assertStringNotContainsString('such as the AWS Snow Family may be faster', $body);
         $this->assertSame($publishedAt, $post->published_at->toDateTimeString(), 'publication date unchanged');

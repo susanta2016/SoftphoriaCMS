@@ -74,7 +74,7 @@
                 <div class="lg:col-span-5">
                     <div class="relative">
                         <div class="absolute -inset-3 -z-10 rounded-[2rem] bg-gradient-to-br from-brand-accent-light/40 to-transparent blur-sm" aria-hidden="true"></div>
-                        <img src="{{ $imageUrl }}" alt="{{ $image->alt_text ?: '' }}" class="aspect-[4/3] w-full rounded-3xl object-cover shadow-2xl shadow-black/30" fetchpriority="high">
+                        <x-media.picture :media="$image" sizes="(min-width: 1024px) 40vw, 100vw" alt="{{ $image->alt_text ?: '' }}" class="aspect-[4/3] w-full rounded-3xl object-cover shadow-2xl shadow-black/30" fetchpriority="high"/>
                     </div>
                 </div>
             @endif

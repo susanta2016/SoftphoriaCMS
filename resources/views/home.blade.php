@@ -120,12 +120,13 @@
                 cropped at any desktop width.
             --}}
             <div class="hero-image-fade lg:absolute lg:top-[calc(50%+2.125rem)] lg:right-0 lg:w-[58%] lg:max-w-[56rem] lg:-translate-y-1/2">
-                <img
-                    src="{{ $heroImageUrl }}"
+                <x-media.picture
+                    :media="$hero['media']"
+                    sizes="(min-width: 1024px) min(58vw, 56rem), 100vw"
                     alt="{{ $hero['media']->alt_text ?: '' }}"
                     class="h-auto w-full"
                     fetchpriority="high"
-                >
+                />
             </div>
         @endif
     </div>

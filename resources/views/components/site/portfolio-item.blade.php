@@ -18,11 +18,12 @@
 
 <{{ $tag }} @if ($url) href="{{ $url }}" @endif {{ $classes }}>
     @if ($media)
-        <img
-            src="{{ \Illuminate\Support\Facades\Storage::disk($media->disk)->url($media->path) }}"
+        <x-media.picture
+            :media="$media"
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
             alt="{{ $media->alt_text ?? $title ?? '' }}"
             class="h-48 w-full object-cover"
-        >
+        />
     @endif
 
     @if ($title || $description || (!$media && $icon))

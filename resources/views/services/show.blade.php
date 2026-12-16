@@ -52,7 +52,7 @@
 
         @if ($coverUrl)
             <div class="mx-auto max-w-6xl px-4 sm:px-6">
-                <img src="{{ $coverUrl }}" alt="{{ $service->cover->alt_text ?: $service->title }}" fetchpriority="high" class="aspect-[21/9] w-full rounded-3xl object-cover shadow-2xl shadow-brand-navy/10">
+                <x-media.picture :media="$service->cover" sizes="(min-width: 1152px) 72rem, 100vw" alt="{{ $service->cover->alt_text ?: $service->title }}" fetchpriority="high" class="aspect-[21/9] w-full rounded-3xl object-cover shadow-2xl shadow-brand-navy/10"/>
             </div>
         @endif
 
