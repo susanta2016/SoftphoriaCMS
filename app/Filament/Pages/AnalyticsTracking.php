@@ -107,6 +107,22 @@ class AnalyticsTracking extends Page
                     $idField('linkedin', 'LinkedIn Campaign Manager → Insight Tag → Partner ID.'),
                 ]),
 
+            Section::make('Google AdSense')
+                ->description('The publisher ID verifies your site with AdSense and generates /ads.txt. Neither loads any Google code or sets cookies. Ads load only when serving is switched on AND a visitor accepts Targeting and advertising cookies.')
+                ->columns(2)
+                ->schema([
+                    TextInput::make('adsense_publisher_id')
+                        ->label('AdSense publisher ID')
+                        ->placeholder($definitions['adsense']['example'])
+                        ->maxLength(40)
+                        ->regex($definitions['adsense']['pattern'])
+                        ->validationMessages(['regex' => "That doesn't look like an AdSense publisher ID (e.g. {$definitions['adsense']['example']})."])
+                        ->helperText('AdSense → Account → Settings → Account information → Publisher ID, with the "ca-" prefix as in the AdSense code.'),
+                    Toggle::make('adsense_serving_enabled')
+                        ->label('Serve ads')
+                        ->helperText('Leave off until AdSense has approved the site. Before serving ads to visitors in the EEA, UK or Switzerland, Google requires a Google-certified consent management platform.'),
+                ]),
+
             Section::make('Added by your CDN')
                 ->description('Measurement your hosting or CDN adds to every page by itself. This site does not load it, so the cookie banner cannot control it — switch it on here only so your policies disclose it.')
                 ->schema([
@@ -184,7 +200,7 @@ class AnalyticsTracking extends Page
         $settings = app(AnalyticsSettings::class);
 
         // Trim pasted IDs before validation, so " G-XXXX " isn't rejected.
-        foreach (['ga4_id', 'gtm_id', 'clarity_id', 'meta_pixel_id', 'linkedin_partner_id', 'google_site_verification', 'bing_site_verification'] as $key) {
+        foreach (['ga4_id', 'gtm_id', 'clarity_id', 'meta_pixel_id', 'linkedin_partner_id', 'adsense_publisher_id', 'google_site_verification', 'bing_site_verification'] as $key) {
             $this->data[$key] = filled($this->data[$key] ?? null) ? trim($this->data[$key]) : null;
         }
 

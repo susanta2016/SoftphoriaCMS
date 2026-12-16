@@ -9,7 +9,8 @@
         ->with(['items' => fn ($query) => $query
             ->whereNull('parent_id')
             ->where('is_enabled', true)
-            ->orderBy('sort_order'),
+            ->orderBy('sort_order')
+            ->with(['children' => fn ($children) => $children->where('is_enabled', true)->orderBy('sort_order')]),
         ])
         ->first();
 
@@ -19,6 +20,13 @@
     $navItems = ($primaryMenu?->items ?? collect())
         ->reject(fn ($item) => $features->hidesLink($item->resolvedUrl()))
         ->values();
+
+    // Second-level items (e.g. under Services) get the same filtering.
+    $subItems = fn ($item) => $item->children
+        ->reject(fn ($child) => $features->hidesLink($child->resolvedUrl()))
+        ->values();
+
+    $isCurrent = fn (?string $url): bool => $url !== null && rtrim(parse_url($url, PHP_URL_PATH) ?: '/', '/') === rtrim('/'.request()->path(), '/');
 
     // Log In / account links are opt-in (Features Activation → "Header
     // Account Links", off by default); the login/account pages still work.
@@ -73,12 +81,59 @@
 
             <nav aria-label="Primary" class="hidden lg:flex lg:items-center lg:gap-1 xl:gap-2">
                 @foreach ($navItems as $item)
-                    <a
-                        href="{{ $item->resolvedUrl() ?? '#' }}"
-                        class="rounded-md px-3 py-2 text-[0.9375rem] font-medium whitespace-nowrap text-brand-ink transition hover:text-brand-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent"
-                    >
-                        {{ $item->label }}
-                    </a>
+                    @php $children = $subItems($item); @endphp
+                    @if ($children->isEmpty())
+                        <a
+                            href="{{ $item->resolvedUrl() ?? '#' }}"
+                            @if ($isCurrent($item->resolvedUrl())) aria-current="page" @endif
+                            class="rounded-md px-3 py-2 text-[0.9375rem] font-medium whitespace-nowrap text-brand-ink transition hover:text-brand-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent aria-[current=page]:text-brand-accent"
+                        >
+                            {{ $item->label }}
+                        </a>
+                    @else
+                        {{-- A parent with sub-items: the label still links to its own page; the panel opens on hover or keyboard focus (and on a click of the chevron, via resources/js/app.js). --}}
+                        <div class="group relative" data-nav-dropdown>
+                            <div class="flex items-center">
+                                <a
+                                    href="{{ $item->resolvedUrl() ?? '#' }}"
+                                    @if ($isCurrent($item->resolvedUrl())) aria-current="page" @endif
+                                    class="rounded-md py-2 pl-3 text-[0.9375rem] font-medium whitespace-nowrap text-brand-ink transition hover:text-brand-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent aria-[current=page]:text-brand-accent"
+                                >
+                                    {{ $item->label }}
+                                </a>
+                                <button
+                                    type="button"
+                                    data-nav-dropdown-toggle
+                                    aria-expanded="false"
+                                    aria-controls="nav-dropdown-{{ $item->id }}"
+                                    aria-label="Show {{ $item->label }} links"
+                                    class="rounded-md py-2 pr-2 pl-1 text-brand-ink/60 transition hover:text-brand-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 transition group-hover:rotate-180 group-focus-within:rotate-180" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>
+                                </button>
+                            </div>
+                            <div
+                                id="nav-dropdown-{{ $item->id }}"
+                                data-nav-dropdown-panel
+                                class="invisible absolute top-full left-0 z-40 min-w-56 pt-2 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 data-open:visible data-open:opacity-100"
+                            >
+                                <ul class="rounded-2xl border border-brand-line bg-white p-2 shadow-xl shadow-brand-navy/10">
+                                    @foreach ($children as $child)
+                                        <li>
+                                            <a
+                                                href="{{ $child->resolvedUrl() ?? '#' }}"
+                                                @if ($child->target === '_blank') target="_blank" rel="noopener noreferrer" @endif
+                                                @if ($isCurrent($child->resolvedUrl())) aria-current="page" @endif
+                                                class="block rounded-xl px-4 py-2.5 text-sm font-medium whitespace-nowrap text-brand-navy transition hover:bg-brand-sky hover:text-brand-accent focus-visible:bg-brand-sky focus-visible:outline-none aria-[current=page]:text-brand-accent"
+                                            >
+                                                {{ $child->label }}
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        </div>
+                    @endif
                 @endforeach
             </nav>
 
@@ -136,9 +191,21 @@
         <div id="mobile-menu" data-mobile-menu class="hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-brand-line bg-white lg:hidden">
             <nav aria-label="Primary" class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3 sm:px-6">
                 @foreach ($navItems as $item)
-                    <a href="{{ $item->resolvedUrl() ?? '#' }}" class="rounded-md px-3 py-3 text-base font-medium text-brand-navy transition hover:bg-brand-sky hover:text-brand-accent">
+                    <a href="{{ $item->resolvedUrl() ?? '#' }}" @if ($isCurrent($item->resolvedUrl())) aria-current="page" @endif class="rounded-md px-3 py-3 text-base font-medium text-brand-navy transition hover:bg-brand-sky hover:text-brand-accent aria-[current=page]:text-brand-accent">
                         {{ $item->label }}
                     </a>
+                    @php $children = $subItems($item); @endphp
+                    @if ($children->isNotEmpty())
+                        <ul class="mb-1 ml-3 border-l border-brand-line pl-3">
+                            @foreach ($children as $child)
+                                <li>
+                                    <a href="{{ $child->resolvedUrl() ?? '#' }}" @if ($child->target === '_blank') target="_blank" rel="noopener noreferrer" @endif @if ($isCurrent($child->resolvedUrl())) aria-current="page" @endif class="block rounded-md px-3 py-2.5 text-[0.9375rem] font-medium text-brand-navy/80 transition hover:bg-brand-sky hover:text-brand-accent aria-[current=page]:text-brand-accent">
+                                        {{ $child->label }}
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                 @endforeach
             </nav>
 

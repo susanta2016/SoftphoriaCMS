@@ -70,7 +70,8 @@ class WebsiteSeoCheckerController extends Controller
         try {
             $report = $auditor->audit($url, $request->input('intent') === 'staging' ? 'staging' : 'live');
         } catch (Throwable $e) {
-            Log::error('SEO checker: audit failed', ['exception' => $e::class, 'message' => $e->getMessage()]);
+            // Class only: the message can contain the audited address (not stored, per the tool page).
+            Log::error('SEO checker: audit failed', ['exception' => $e::class]);
 
             return $this->error('server_error', 'Something went wrong on our side while checking this address. Please try again in a moment.', 500);
         }

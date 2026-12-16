@@ -1,7 +1,7 @@
 {{--
     /services — the Services landing page: hero with quick links to every
     published service, the grid of primary services, the homepage's own
-    "Why Softphoria" and process sections, and the Services Settings call
+    "Why Softphoria", technologies and process sections, and the Services Settings call
     to action (→ the existing Contact page).
 --}}
 <x-layouts.site :seo="$seo">

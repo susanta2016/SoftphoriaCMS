@@ -52,8 +52,8 @@ class ServiceController extends Controller
         return view('services.index', $this->chrome() + [
             'services' => $services,
             'primaryServices' => $services->where('is_featured', true)->values(),
-            // The homepage's own "Why Softphoria" and "Our Process" blocks.
-            'sharedSections' => HomeSections::get([HomeSections::WHY, HomeSections::PROCESS]),
+            // The homepage's own "Why Softphoria", "Technologies" and "Our Process" blocks.
+            'sharedSections' => HomeSections::get([HomeSections::WHY, HomeSections::TECHNOLOGIES, HomeSections::PROCESS]),
             'settings' => $this->settings,
             'portfolioOn' => $this->features->enabled('portfolio'),
             'seo' => SeoTagBuilder::build(null, [

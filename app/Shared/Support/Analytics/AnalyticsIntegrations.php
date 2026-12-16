@@ -90,7 +90,45 @@ class AnalyticsIntegrations
                 'cookies' => [['li_sugr', '90 days'], ['bcookie', '1 year'], ['lidc', '1 day'], ['UserMatchHistory', '30 days'], ['AnalyticsSyncHistory', '30 days']],
                 'privacy_url' => 'https://www.linkedin.com/legal/privacy-policy',
             ],
+            'adsense' => [
+                'label' => 'Google AdSense',
+                'provider' => 'Google LLC',
+                'category' => 'targeting',
+                'setting' => 'adsense_publisher_id',
+                // Ads stay off until AdSense has approved the site and an
+                // admin switches serving on; the ID alone only verifies.
+                'requires' => 'adsense_serving_enabled',
+                'pattern' => self::ADSENSE_PUBLISHER_PATTERN,
+                'example' => 'ca-pub-0000000000000000',
+                'purpose' => 'Shows advertising on the Website. Google and its partners use cookies to serve ads based on your previous visits to this and other websites, to limit how often you see an ad and to measure ad performance.',
+                'cookies' => [['__gads', '13 months'], ['__gpi', '13 months'], ['__eoi', '6 months'], ['IDE (on doubleclick.net)', 'up to 24 months']],
+                'privacy_url' => 'https://policies.google.com/technologies/partner-sites',
+            ],
         ];
+    }
+
+    public const ADSENSE_PUBLISHER_PATTERN = '/^ca-pub-\d{16}$/';
+
+    /**
+     * The saved AdSense publisher ID (ca-pub-…) when valid, whether or not
+     * ads are being served. Used for the google-adsense-account
+     * verification meta tag and /ads.txt, neither of which sets cookies or
+     * loads any Google code.
+     */
+    public function adsensePublisherId(): ?string
+    {
+        $id = trim((string) $this->settings->get('adsense_publisher_id'));
+
+        return preg_match(self::ADSENSE_PUBLISHER_PATTERN, $id) ? $id : null;
+    }
+
+    /**
+     * Whether AdSense is set up for verification but ad serving is still
+     * switched off (e.g. while the site is under AdSense review).
+     */
+    public function adsenseAwaitingApproval(): bool
+    {
+        return $this->adsensePublisherId() !== null && ! isset($this->active()['adsense']);
     }
 
     /**
@@ -150,6 +188,10 @@ class AnalyticsIntegrations
 
         foreach (self::definitions() as $key => $definition) {
             $id = trim((string) $this->settings->get($definition['setting']));
+
+            if (isset($definition['requires']) && ! $this->settings->get($definition['requires'])) {
+                continue;
+            }
 
             if ($id !== '' && preg_match($definition['pattern'], $id)) {
                 $active[$key] = [...$definition, 'id' => $id];
@@ -230,6 +272,7 @@ class AnalyticsIntegrations
             'gtm' => "<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','{$id}');</script>",
             'clarity' => "<script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src='https://www.clarity.ms/tag/'+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,'clarity','script','{$id}');</script>",
             'meta_pixel' => "<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','{$id}');fbq('track','PageView');</script>",
+            'adsense' => "<script async src=\"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={$id}\" crossorigin=\"anonymous\"></script>",
             'linkedin' => "<script>window._linkedin_partner_id='{$id}';window._linkedin_data_partner_ids=window._linkedin_data_partner_ids||[];window._linkedin_data_partner_ids.push(window._linkedin_partner_id);(function(l){if(!l){window.lintrk=function(a,b){window.lintrk.q.push([a,b])};window.lintrk.q=[]}var s=document.getElementsByTagName('script')[0];var b=document.createElement('script');b.type='text/javascript';b.async=true;b.src='https://snap.licdn.com/li/lms-analytics/insight.min.js';s.parentNode.insertBefore(b,s);})(window.lintrk);</script>",
             default => '',
         };

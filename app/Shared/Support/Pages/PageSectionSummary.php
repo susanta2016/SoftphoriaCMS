@@ -100,6 +100,8 @@ class PageSectionSummary
                 $heading,
                 self::count(count(self::list($content['service_slugs'] ?? null)), 'selected service') ?? 'Homepage services',
             ]),
+            PageSectionType::Tools => self::join([$heading, 'Live free tools']),
+            PageSectionType::ToolGuides => self::join([$heading, 'Published tool guides by topic']),
         };
     }
 

@@ -128,7 +128,11 @@ class SitemapController extends Controller
             return collect();
         }
 
-        return collect([['loc' => route('tools.index'), 'lastmod' => $tools->max('updated_at')]])
+        // /guides lists the tool guides (same Tools switch), while any exist.
+        $latestGuide = Page::query()->published()->where('is_tool_guide', true)->max('updated_at');
+        $guides = $latestGuide ? [['loc' => route('guides.index'), 'lastmod' => Carbon::parse($latestGuide)]] : [];
+
+        return collect([['loc' => route('tools.index'), 'lastmod' => $tools->max('updated_at')], ...$guides])
             ->merge($tools
                 ->reject(fn (Tool $tool): bool => str_contains(strtolower($tool->seo?->robots ?? ''), 'noindex')
                     || (filled($tool->seo?->canonical_url) && $tool->seo->canonical_url !== $tool->url()))

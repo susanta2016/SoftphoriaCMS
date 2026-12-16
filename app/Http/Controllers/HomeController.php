@@ -66,6 +66,7 @@ class HomeController extends Controller
             $logo = $logoMediaId ? Media::find($logoMediaId) : null;
 
             $hero = $this->heroContent($page);
+            $heroTools = $hero['media'] ? collect() : $this->heroTools();
             $sections = $this->nonHeroSections($page);
 
             $seo = SeoTagBuilder::build($page?->seo, [
@@ -91,6 +92,7 @@ class HomeController extends Controller
         }
 
         $hero ??= $this->heroContent(null);
+        $heroTools ??= collect();
 
         // Deliberately not a SeoTagBuilder::build() call — that reads
         // site-wide settings too, which would throw the same QueryException
@@ -118,6 +120,7 @@ class HomeController extends Controller
 
         return view('home', [
             'hero' => $hero,
+            'heroTools' => $heroTools,
             'sections' => $sections,
             'siteName' => $siteName,
             'tagline' => $tagline,
@@ -165,6 +168,25 @@ class HomeController extends Controller
     }
 
     /**
+     * Quick links to the live tools, shown beside the hero copy when the
+     * Hero has no image, so a visitor can open a working tool straight
+     * away. Featured tools first. Empty while Tools is switched off.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\Tool>
+     */
+    private function heroTools(): \Illuminate\Support\Collection
+    {
+        if (app(\App\Shared\Support\Features\Features::class)->disabled('tools')) {
+            return collect();
+        }
+
+        return \App\Models\Tool::query()->live()->ordered()->with('category')->get()
+            ->sortByDesc(fn ($tool): int => (int) $tool->is_featured)
+            ->take(6)
+            ->values();
+    }
+
+    /**
      * YouTube/Vimeo links play in the same on-page popup as an uploaded
      * video (rather than navigating away to a new tab/window) — this turns
      * a normal watch/share URL into its embeddable player URL. Any other
@@ -199,8 +221,11 @@ class HomeController extends Controller
      */
     private function nonHeroSections(?Page $page): Collection
     {
+        // "Hide on the homepage" keeps a block that other pages reuse (see
+        // HomeSections) enabled for them while leaving it off this page.
         return ($page?->sections ?? new Collection)
-            ->reject(fn ($section) => $section->section_type === PageSectionType::Hero->value)
+            ->reject(fn ($section) => $section->section_type === PageSectionType::Hero->value
+                || ! empty($section->content_json['hide_on_home']))
             ->values();
     }
 }

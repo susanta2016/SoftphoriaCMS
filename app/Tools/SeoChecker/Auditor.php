@@ -69,7 +69,9 @@ class Auditor
             try {
                 array_push($findings, ...$group->run($context));
             } catch (Throwable $e) {
-                Log::warning('SEO checker: a check group failed', ['group' => class_basename($class), 'exception' => $e::class, 'message' => $e->getMessage()]);
+                // No exception message: it can contain the audited address, which the
+                // tool page promises is not stored.
+                Log::warning('SEO checker: a check group failed', ['group' => class_basename($class), 'exception' => $e::class]);
                 $findings[] = new Finding($class::CATEGORY.'.error', $class::CATEGORY, Finding::NOT_CHECKED, $class::LABEL.' checks could not be completed',
                     ['An unexpected problem stopped these checks.'], 'These checks are part of the pre-launch review.', 'Run the audit again. If it keeps failing, contact us.');
             }

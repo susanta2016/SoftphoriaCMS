@@ -24,10 +24,13 @@ class HomeSections
     /** Gallery "Numbered steps" — the "Our Process" block. */
     public const PROCESS = 'process';
 
+    /** Gallery "Technology groups" — the "Technologies We Work With" block. */
+    public const TECHNOLOGIES = 'technologies';
+
     /**
      * The requested sections, in the order asked for.
      *
-     * @param  array<int, string>  $keys  self::WHY / self::PROCESS
+     * @param  array<int, string>  $keys  self::WHY / self::PROCESS / self::TECHNOLOGIES
      * @return Collection<int, PageSection>
      */
     public static function get(array $keys): Collection
@@ -42,7 +45,7 @@ class HomeSections
             ->orderBy('sort_order')
             ->get() ?? new Collection;
 
-        $displays = [self::WHY => 'features', self::PROCESS => 'steps'];
+        $displays = [self::WHY => 'features', self::PROCESS => 'steps', self::TECHNOLOGIES => 'tech_groups'];
 
         return new Collection(array_values(array_filter(array_map(
             fn (string $key): ?PageSection => $sections->first(fn (PageSection $section): bool => ($section->content_json['display'] ?? null) === ($displays[$key] ?? null)),

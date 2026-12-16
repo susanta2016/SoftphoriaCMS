@@ -81,6 +81,35 @@
                     </dl>
                 @endif
             </div>
+
+            @if (! $heroImageUrl && $heroTools->isNotEmpty())
+                {{-- No hero image: quick links to the live tools fill the right-hand column instead. --}}
+                <div class="mt-10 lg:col-span-6 lg:col-start-7 lg:mt-0">
+                    <div class="rounded-3xl border border-white/70 bg-white/80 p-3 shadow-xl shadow-brand-navy/5 backdrop-blur sm:p-4">
+                        <p class="px-3 pt-2 pb-3 text-xs font-semibold tracking-[0.15em] text-brand-muted uppercase">Popular free tools</p>
+                        <ul class="grid gap-1 sm:grid-cols-2">
+                            @foreach ($heroTools as $tool)
+                                <li>
+                                    <a href="{{ $tool->url() }}" class="group flex min-h-16 items-center gap-3 rounded-2xl p-3 transition hover:bg-brand-sky focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-accent">
+                                        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-sky text-brand-accent transition group-hover:bg-brand-accent group-hover:text-white" aria-hidden="true">
+                                            <x-site.icon :name="$tool->icon ?: 'code'" class="h-5 w-5"/>
+                                        </span>
+                                        <span class="min-w-0">
+                                            <span class="block text-sm font-bold text-brand-navy group-hover:text-brand-accent">{{ $tool->name }}</span>
+                                            @if ($tool->category)
+                                                <span class="block text-xs text-brand-muted">{{ $tool->category->name }}</span>
+                                            @endif
+                                        </span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <a href="{{ route('tools.index') }}" class="mt-2 flex items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-sm font-semibold text-brand-accent transition hover:bg-brand-sky">
+                            See all free tools <x-site.arrow class="h-3.5 w-3.5"/>
+                        </a>
+                    </div>
+                </div>
+            @endif
         </div>
 
         @if ($heroImageUrl)

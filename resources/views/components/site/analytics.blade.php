@@ -26,6 +26,10 @@
     @if (filled($settings->get('bing_site_verification')))
         <meta name="msvalidate.01" content="{{ $settings->get('bing_site_verification') }}">
     @endif
+    @if ($adsensePublisherId = $analytics->adsensePublisherId())
+        {{-- AdSense account verification only: loads no Google code and sets no cookies. The ad script itself is a consent-gated tool below. --}}
+        <meta name="google-adsense-account" content="{{ $adsensePublisherId }}">
+    @endif
 
     @if ($emit)
         <script type="application/json" data-consent-cookie-map>{!! json_encode($analytics->cookiesToClear(), JSON_HEX_TAG) !!}</script>

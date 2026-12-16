@@ -23,6 +23,11 @@ class AnalyticsSettings extends DefaultedSettings
         'clarity_id' => [null, 'string'],
         'meta_pixel_id' => [null, 'string'],
         'linkedin_partner_id' => [null, 'string'],
+        // Google AdSense: the publisher ID drives the account-verification
+        // meta tag and /ads.txt; ads load only when serving is switched on
+        // (after AdSense approval) AND the visitor consents to Targeting.
+        'adsense_publisher_id' => [null, 'string'],
+        'adsense_serving_enabled' => [false, 'boolean'],
         'google_site_verification' => [null, 'string'],
         'bing_site_verification' => [null, 'string'],
         'custom_head_code' => [null, 'string'],

@@ -48,6 +48,16 @@
         </tbody>
     </table>
     <p>These providers may process data outside India, including in the United States, under their own privacy policies (linked above). Advertising platforms may combine this data with information they already hold about you, for example if you are signed in to their service.</p>
+    @isset($tools['adsense'])
+        <h3>Advertising by Google</h3>
+        <p>If you accept Targeting and advertising cookies, we show ads served by Google AdSense. Third-party vendors, including Google, use cookies to serve ads based on your previous visits to this Website and to other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on those visits. If you do not accept that category, the AdSense code is not loaded and no ads are shown.</p>
+        <p>You can opt out of personalised advertising at <a href="https://adssettings.google.com/" rel="noopener noreferrer nofollow" target="_blank">Google Ads Settings</a>, and opt out of some third-party vendors' use of cookies for personalised advertising at <a href="https://www.aboutads.info/choices/" rel="noopener noreferrer nofollow" target="_blank">www.aboutads.info</a>. Learn more about <a href="https://policies.google.com/technologies/partner-sites" rel="noopener noreferrer nofollow" target="_blank">how Google uses information from sites that use its services</a>.</p>
+    @endisset
+@endif
+
+@if ($integrations->adsenseAwaitingApproval())
+    <h3>Advertising</h3>
+    <p>This Website does not currently show ads and loads no advertising code. A Google AdSense account identifier appears in the page code and in our ads.txt file only so that Google can confirm we own the Website; it sets no cookies and sends no data about you. If we start showing ads, they will load only after you accept Targeting and advertising cookies, and this section will describe them.</p>
 @endif
 
 @if ($cookieless !== [])

@@ -26,6 +26,8 @@ use Filament\Support\Contracts\HasLabel;
  * blog_posts shows the newest live blog posts the same way (hidden while
  * the Blog Posts feature is off or nothing is published). services lists the
  * published services marked "Show on homepage" from Admin → Services.
+ * tools lists the live free tools (with instant search); tool_guides lists
+ * the published tool guides by topic (GuideDirectory), as on /guides.
  */
 enum PageSectionType: string implements HasLabel
 {
@@ -43,6 +45,8 @@ enum PageSectionType: string implements HasLabel
     case Portfolio = 'portfolio';
     case BlogPosts = 'blog_posts';
     case Services = 'services';
+    case Tools = 'tools';
+    case ToolGuides = 'tool_guides';
 
     public function getLabel(): string
     {
@@ -61,6 +65,8 @@ enum PageSectionType: string implements HasLabel
             self::Portfolio => 'Featured Portfolio',
             self::BlogPosts => 'Latest Blog Posts',
             self::Services => 'Services',
+            self::Tools => 'Free Tools',
+            self::ToolGuides => 'Tool Guides',
         };
     }
 

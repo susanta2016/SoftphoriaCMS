@@ -1292,3 +1292,47 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+// Header dropdowns (a primary-menu item with sub-items, e.g. Services). The
+// panel already opens on hover and keyboard focus through CSS; the chevron
+// button also toggles it on click (touch screens), keeps aria-expanded in
+// step, and Escape or a click elsewhere closes it.
+document.addEventListener('DOMContentLoaded', () => {
+    const dropdowns = [...document.querySelectorAll('[data-nav-dropdown]')];
+    if (!dropdowns.length) return;
+
+    const setOpen = (dropdown, open) => {
+        dropdown.querySelector('[data-nav-dropdown-panel]')?.toggleAttribute('data-open', open);
+        dropdown.querySelector('[data-nav-dropdown-toggle]')?.setAttribute('aria-expanded', String(open));
+    };
+
+    dropdowns.forEach((dropdown) => {
+        dropdown.querySelector('[data-nav-dropdown-toggle]')?.addEventListener('click', () => {
+            const open = !dropdown.querySelector('[data-nav-dropdown-panel]')?.hasAttribute('data-open');
+            dropdowns.forEach((other) => setOpen(other, other === dropdown && open));
+        });
+        dropdown.addEventListener('mouseenter', () => dropdown.querySelector('[data-nav-dropdown-toggle]')?.setAttribute('aria-expanded', 'true'));
+        dropdown.addEventListener('mouseleave', () => {
+            if (!dropdown.querySelector('[data-nav-dropdown-panel]')?.hasAttribute('data-open')) {
+                dropdown.querySelector('[data-nav-dropdown-toggle]')?.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        dropdowns.forEach((dropdown) => {
+            if (dropdown.contains(document.activeElement)) {
+                dropdown.querySelector('[data-nav-dropdown-toggle]')?.focus();
+                document.activeElement?.blur();
+            }
+            setOpen(dropdown, false);
+        });
+    });
+
+    document.addEventListener('click', (event) => {
+        dropdowns.forEach((dropdown) => {
+            if (!dropdown.contains(event.target)) setOpen(dropdown, false);
+        });
+    });
+});

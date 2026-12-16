@@ -3,6 +3,8 @@
 use App\Actions\Page\ResolvePageRedirectAction;
 use App\Http\Controllers\Account\PasswordController as AccountPasswordController;
 use App\Http\Controllers\Account\ProfileController as AccountProfileController;
+use App\Http\Controllers\AdsTxtController;
+use App\Http\Controllers\GuideController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -34,6 +36,7 @@ Route::get('/', HomeController::class)->name('home');
 
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/robots.txt', RobotsController::class)->name('robots');
+Route::get('/ads.txt', AdsTxtController::class)->name('ads-txt');
 
 // Public newsletter signup (footer/blog forms) — double opt-in: this saves
 // the subscriber as `pending` and sends the "newsletter_confirmation" Email
@@ -182,6 +185,10 @@ Route::prefix('tools')->name('tools.')->middleware('feature:tools')->group(funct
     Route::get('/', [ToolController::class, 'index'])->name('index');
     Route::get('/{tool}', [ToolController::class, 'show'])->where('tool', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('show');
 });
+
+// /guides: directory of the tool guides (which keep their /tools/{slug}
+// URLs). Gated with Tools, like the guides themselves.
+Route::get('/guides', GuideController::class)->middleware('feature:tools')->name('guides.index');
 
 // Website SEO/Metadata Pre-launch Checker: the one tool that needs the
 // server (it fetches the submitted page). JSON only, CSRF-protected,

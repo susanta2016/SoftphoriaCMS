@@ -330,8 +330,11 @@ class ToolsModuleTest extends TestCase
 
         $this->assertStringContainsString('data-px-rem', $px);
         $this->assertStringNotContainsString('data-utm', $px);
-        $this->assertStringNotContainsString('px-to-rem', $home);
-        $this->assertStringNotContainsString('utm-builder', $home);
+        // The homepage links to the tools (tools-first hero), but never
+        // loads a tool's interface or script.
+        $this->assertStringNotContainsString('data-px-rem', $home);
+        $this->assertStringNotContainsString('data-utm', $home);
+        $this->assertDoesNotMatchRegularExpression('#(js/tools|assets)/(px-to-rem|utm-builder)#', $home);
     }
 
     public function test_a_published_tool_whose_code_was_removed_is_not_public(): void

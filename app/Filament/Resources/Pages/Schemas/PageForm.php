@@ -381,10 +381,10 @@ class PageForm
             // gives every block a small label + heading (e.g. "OUR SERVICES"
             // / "Technology solutions built around your business.").
             TextInput::make('content_json.eyebrow')->label('Eyebrow (small label above the heading)')
-                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Hero, PageSectionType::Cta, PageSectionType::Gallery, PageSectionType::Testimonials, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::ImageText])),
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Hero, PageSectionType::Cta, PageSectionType::Gallery, PageSectionType::Testimonials, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::ImageText, PageSectionType::Tools, PageSectionType::ToolGuides])),
             Textarea::make('content_json.heading')->label('Heading')->rows(2)
                 ->helperText('Line breaks are kept.')
-                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Hero, PageSectionType::Cta, PageSectionType::Gallery, PageSectionType::Testimonials, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::ImageText])),
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Hero, PageSectionType::Cta, PageSectionType::Gallery, PageSectionType::Testimonials, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::ImageText, PageSectionType::Tools, PageSectionType::ToolGuides])),
             TextInput::make('content_json.heading_highlight')->label('Highlighted heading ending')
                 ->helperText('Optional — shown on its own line after the heading, in the accent color (e.g. "business forward.").')
                 ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Hero])),
@@ -396,7 +396,7 @@ class PageForm
             // section. Cta previously had no body text field, only a
             // heading + button. WEB-103: also a Gallery's intro line.
             Textarea::make('content_json.description')->label('Description')->rows(3)
-                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Cta, PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services])),
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Cta, PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::Tools, PageSectionType::ToolGuides])),
             MediaPicker::make('content_json.media_id', 'Image')
                 ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Hero, PageSectionType::ImageText])),
             TextInput::make('content_json.cta_label')->label('Button label')
@@ -454,7 +454,7 @@ class PageForm
                 ->helperText('Optional — lowercase letters, numbers and dashes. Link to it as /#anchor (e.g. /#services).')
                 ->regex('/^[a-z0-9-]+$/')
                 ->maxLength(60)
-                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Cta, PageSectionType::Testimonials, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services])),
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Cta, PageSectionType::Testimonials, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::Tools, PageSectionType::ToolGuides])),
             TextInput::make('content_json.tertiary_label')->label('Additional link label')
                 ->helperText('Optional — a plain link shown below the buttons (e.g. "Watch Introduction").')
                 ->visible(fn (Get $get): bool => $get('section_type') === PageSectionType::Hero->value),
@@ -530,12 +530,12 @@ class PageForm
                 ])
                 ->default('white')
                 ->helperText('Used by the full-width layouts (everything except Card grid and Quotes).')
-                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::ImageText])),
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::ImageText, PageSectionType::Tools, PageSectionType::ToolGuides])),
             TextInput::make('content_json.link_label')->label('Header link label')
                 ->helperText('Optional — e.g. "View All Services". Shown beside the heading; for Intro + features it is the button under the intro.')
-                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services])),
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::Tools, PageSectionType::ToolGuides])),
             TextInput::make('content_json.link_url')->label('Header link URL')->maxLength(255)
-                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services])),
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services, PageSectionType::Tools, PageSectionType::ToolGuides])),
             TextInput::make('content_json.item_link_label')->label('Item link label')
                 ->helperText('Text for each item\'s link, e.g. "Learn More", "View Case Study", "Read More".')
                 ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery, PageSectionType::Portfolio, PageSectionType::BlogPosts, PageSectionType::Services])),
@@ -564,6 +564,29 @@ class PageForm
                 ->hiddenLabel()
                 ->content('Shows published services marked "Show on homepage" in Services (admin sidebar), in their sort order, each linking to its own page. The section is hidden while Services Pages is switched off in Features Activation.')
                 ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Services])),
+            Toggle::make('content_json.hide_on_home')
+                ->label('Hide on the homepage')
+                ->helperText('For blocks on the Home page that the Services page reuses ("Why Softphoria", "Our Process", "Technologies"): hidden here but still shown on /services. Has no effect on other pages.')
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Gallery])),
+            Textarea::make('content_json.note')
+                ->label('Note under the tools')
+                ->rows(3)
+                ->maxLength(600)
+                ->helperText('Optional, e.g. how the tools handle visitors\' files. Keep it accurate: say which tools run in the browser and which use the server.')
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Tools])),
+            Toggle::make('content_json.show_search')
+                ->label('Show a search box')
+                ->default(true)
+                ->helperText('Filters the tools instantly, the same way as the search on /tools.')
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Tools])),
+            Placeholder::make('tools_notice')
+                ->hiddenLabel()
+                ->content('Shows every live tool from Tools (admin sidebar), featured tools first, then in their sort order. Hidden while Tools Pages is switched off in Features Activation.')
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::Tools])),
+            Placeholder::make('tool_guides_notice')
+                ->hiddenLabel()
+                ->content('Shows the published tool guides (Pages marked "Tool guide"), grouped by topic exactly as on /guides. Hidden while Tools Pages is switched off or no guide is published.')
+                ->visible(fn (Get $get): bool => self::typeIn($get, [PageSectionType::ToolGuides])),
             Placeholder::make('blog_posts_notice')
                 ->hiddenLabel()
                 ->content('Shows the newest published posts from Blog → Posts. The section is hidden while Blog Posts is switched off in Features Activation or nothing is published yet.')
