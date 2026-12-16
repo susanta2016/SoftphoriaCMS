@@ -42,6 +42,7 @@ const SRC = {
     ytThumb: { label: 'YouTube Help: add video thumbnails', url: 'https://support.google.com/youtube/answer/72431' },
     ytBanner: { label: 'YouTube Help: manage your channel branding', url: 'https://support.google.com/youtube/answer/10456525' },
     ogImage: { label: 'Meta for Developers: images in link shares', url: 'https://developers.facebook.com/docs/sharing/webmasters/images/' },
+    pinterest: { label: 'Pinterest Help: product specs (recommends 2:3, 1000 × 1500 px; checked 16 December 2026)', url: 'https://help.pinterest.com/en/business/article/pinterest-product-specs' },
     thirdParty: { label: 'Widely published size guides (no official page found)', url: null },
     softphoria: { label: 'Softphoria guidance for fast-loading web pages', url: null },
 };
@@ -232,7 +233,7 @@ export const PROFILES = [
         minWidth: { value: 600, level: 'recommended' },
         maxBytes: [{ value: 20 * MB, level: 'recommended', label: 'Widely published limit for Pin images' }],
         formats: { allowed: ['jpeg', 'png'], level: 'recommended' },
-        sources: [SRC.thirdParty],
+        sources: [SRC.pinterest, SRC.thirdParty],
     },
 
     // --- Website ----------------------------------------------------------

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\BlogPosts\Schemas;
 
 use App\Enums\BlogPostStatus;
 use App\Enums\MediaCategory;
+use App\Filament\Support\EditorialActions;
 use App\Filament\Support\Media\MediaPicker;
 use App\Filament\Support\Media\RichEditorMediaAttachments;
 use App\Filament\Support\Seo\SeoFields;
@@ -11,6 +12,7 @@ use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\BlogTag;
 use App\Models\User;
+use App\Shared\Support\Editorial\EditorialWorkflow;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -102,6 +104,12 @@ class BlogPostForm
                         ->schema([
                             Select::make('status')
                                 ->options(BlogPostStatus::class)
+                                ->disableOptionWhen(fn (string $value, ?BlogPost $record): bool => EditorialActions::blocks($record, $value))
+                                ->rule(fn (?BlogPost $record): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                                    if (EditorialActions::blocks($record, (string) ($value instanceof BlogPostStatus ? $value->value : $value))) {
+                                        $fail(EditorialWorkflow::BLOCKED_MESSAGE);
+                                    }
+                                })
                                 ->default(BlogPostStatus::Draft->value)
                                 ->required()
                                 ->native(false)
@@ -123,6 +131,7 @@ class BlogPostForm
                             Toggle::make('allow_comments')
                                 ->label('Allow comments')
                                 ->default(true),
+                            EditorialActions::historyPlaceholder(),
                         ]),
 
                     Section::make('Organize')

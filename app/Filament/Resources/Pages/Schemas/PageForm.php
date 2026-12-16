@@ -8,6 +8,7 @@ use App\Enums\PageSectionType;
 use App\Enums\PageStatus;
 use App\Enums\PageTemplate;
 use App\Filament\Resources\Pages\PageResource;
+use App\Filament\Support\EditorialActions;
 use App\Filament\Support\Media\MediaPicker;
 use App\Filament\Support\Media\RichEditorMediaAttachments;
 use App\Filament\Support\Seo\SeoFields;
@@ -16,6 +17,7 @@ use App\Models\PageRevision;
 use App\Models\Service;
 use App\Models\Tool;
 use App\Models\User;
+use App\Shared\Support\Editorial\EditorialWorkflow;
 use App\Shared\Support\Pages\GalleryItemIcons;
 use App\Shared\Support\Pages\PageSectionSummary;
 use Filament\Actions\Action;
@@ -152,6 +154,7 @@ class PageForm
                                         ->content(fn (?Page $record): string => $record ? $record->status->getLabel() : PageStatus::Draft->getLabel()),
                                     Select::make('status')
                                         ->options(PageStatus::options())
+                                        ->disableOptionWhen(fn (string $value): bool => in_array($value, EditorialWorkflow::PUBLIC_STATES, true) && app(EditorialWorkflow::class)->requiresApproval())
                                         ->default(PageStatus::Draft->value)
                                         ->required()
                                         ->live()
@@ -171,6 +174,9 @@ class PageForm
                                         ->visible(fn (?string $operation): bool => $operation === 'edit'),
                                     Actions::make([PageResource::scheduleAction()->outlined()])->key('scheduleActions')->fullWidth()
                                         ->visible(fn (?string $operation): bool => $operation === 'edit'),
+                                    Actions::make(array_map(fn ($action) => $action->outlined(), EditorialActions::all()))->key('editorialActions')->fullWidth()
+                                        ->visible(fn (?string $operation): bool => $operation === 'edit'),
+                                    EditorialActions::historyPlaceholder(),
                                 ]),
 
                             Section::make('Navigation')

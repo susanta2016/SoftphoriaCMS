@@ -42,6 +42,7 @@
                         @if ($tool->introduction)
                             <p class="mt-3 text-lg leading-relaxed text-brand-navy/70">{{ $tool->introduction }}</p>
                         @endif
+                        <x-content.byline class="mt-4" :author="$tool->createdBy" :site-name="$siteName ?? config('app.name')" :published="$tool->published_at" :modified="$tool->updated_at" :reviewed="$tool->last_reviewed_at"/>
                     </div>
                 </div>
             </div>

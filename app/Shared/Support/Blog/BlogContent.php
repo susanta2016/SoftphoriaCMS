@@ -32,6 +32,10 @@ class BlogContent
     {
         $html = (string) $html;
 
+        // The post title is the page's only <h1>; a heading 1 pasted into the
+        // body is shown as a section heading instead.
+        $html = (string) preg_replace('#<(/?)h1(?=[\s>])#i', '<$1h2', $html);
+
         if (trim($html) === '' || ! preg_match('/<h[23][\s>]/i', $html)) {
             return ['html' => $html, 'toc' => []];
         }

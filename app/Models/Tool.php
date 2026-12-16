@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ToolStatus;
+use App\Shared\Support\Editorial\HasEditorialReview;
 use App\Tools\ToolFunctionality;
 use App\Tools\ToolRegistry;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -31,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 ])]
 class Tool extends Model
 {
+    use HasEditorialReview;
+
     protected $attributes = [
         'status' => 'draft',
     ];

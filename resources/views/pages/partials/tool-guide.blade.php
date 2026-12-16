@@ -25,9 +25,7 @@
             @if ($page->summary)
                 <p class="mt-4 max-w-3xl text-lg leading-relaxed text-brand-navy/70">{{ $page->summary }}</p>
             @endif
-            <p class="mt-5 text-sm text-brand-navy/60">
-                By {{ $siteName }} · Updated <time datetime="{{ $page->updated_at?->toDateString() }}">{{ $page->updated_at?->format('j F Y') }}</time>
-            </p>
+            <x-content.byline class="mt-5" :author="$page->author ?? $page->createdBy" :site-name="$siteName" :published="$page->publish_at ?? $page->created_at" :modified="$page->updated_at" :reviewed="$page->last_reviewed_at"/>
         </div>
     </header>
 

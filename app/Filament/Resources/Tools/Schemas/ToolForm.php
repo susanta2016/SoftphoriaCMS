@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Tools\Schemas;
 use App\Enums\MediaCategory;
 use App\Enums\ToolStatus;
 use App\Filament\Resources\Tools\ToolResource;
+use App\Filament\Support\EditorialActions;
 use App\Filament\Support\Media\MediaPicker;
 use App\Filament\Support\Media\RichEditorMediaAttachments;
 use App\Filament\Support\Seo\SeoFields;
@@ -257,6 +258,8 @@ class ToolForm
                                 ->url(fn (?Tool $record): ?string => $record?->isLive() ? $record->url() : null, shouldOpenInNewTab: true)
                                 ->placeholder('Not public')
                                 ->visible(fn (?Tool $record): bool => $record !== null),
+                            EditorialActions::historyPlaceholder(),
+                            Actions::make(EditorialActions::all())->key('editorialActions'),
                             Actions::make([
                                 ToolResource::previewAction(),
                                 ToolResource::publishAction(),

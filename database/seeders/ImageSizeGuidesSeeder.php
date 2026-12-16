@@ -179,7 +179,7 @@ HTML;
             ['X (Twitter)', 'Profile photo', '400 × 400 px, max 2 MB', '1:1', 'Official'],
             ['YouTube', 'Video thumbnail', '1280 × 720 px (min 640 px wide)', '16:9', 'Minimum is a limit'],
             ['YouTube', 'Channel banner', '2560 × 1440 px (min 2048 × 1152), max 6 MB', '16:9', 'Platform limit'],
-            ['Pinterest', 'Standard Pin', '1000 × 1500 px', '2:3', 'Third-party recommendation'],
+            ['Pinterest', 'Standard Pin', '1000 × 1500 px', '2:3', 'Official recommendation'],
             ['Website', 'Open Graph image', '1200 × 630 px, max 8 MB (Facebook)', '1.91:1', 'Practical default'],
         ]);
 
@@ -200,7 +200,7 @@ HTML;
 <h2>YouTube</h2>
 <p>Thumbnails should be 16:9 and at least 640 px wide; 1280 × 720 is the practical standard, and YouTube now lists up to 3840 × 2160. The file can be up to 50 MB from a computer but only 2 MB from the mobile app. Channel banners must be at least 2048 × 1152 px and under 6 MB, with text kept inside the central 1235 × 338 px. <a href="{youtube}">YouTube thumbnail and banner sizes in detail →</a></p>
 <h2>Pinterest</h2>
-<p>Pins work best at 2:3, usually 1000 × 1500 px. Pinterest doesn't publish its organic Pin limits in one official place, so treat the widely quoted 20 MB maximum as a guide rather than a guarantee. <a href="{pinterest}">Pinterest image sizes in detail →</a></p>
+<p>Pins work best at 2:3, usually 1000 × 1500 px. Pinterest's <a href="https://help.pinterest.com/en/business/article/pinterest-product-specs">product specs</a> recommend that size, but we could not confirm a file-size limit there, so treat the widely quoted 20 MB maximum as a guide rather than a guarantee. <a href="{pinterest}">Pinterest image sizes in detail →</a></p>
 <h2>Website link previews (Open Graph)</h2>
 <p>When someone shares your page, apps read its <code>og:image</code>. 1200 × 630 px (1.91:1) is the practical default that works on Facebook, LinkedIn and most messaging apps — but it is not a rule of the Open Graph protocol itself. <a href="{og}">Open Graph image size explained →</a></p>
 <h2>Shape, cropping and safe areas</h2>
@@ -241,7 +241,7 @@ HTML;
             ['YouTube Help: video thumbnails', 'https://support.google.com/youtube/answer/72431'],
             ['YouTube Help: channel branding', 'https://support.google.com/youtube/answer/10456525'],
             ['Meta for Developers: images in link shares', 'https://developers.facebook.com/docs/sharing/webmasters/images/'],
-            ['Pinterest sizes: widely published guides (no single official page found)', null],
+            ['Pinterest Help: product specs (recommends 2:3, 1000 × 1500 px; checked 16 December 2026)', 'https://help.pinterest.com/en/business/article/pinterest-product-specs'],
         ])}
 {$this->related(['instagram', 'youtube', 'facebook', 'linkedin', 'x', 'pinterest', 'og'])}
 HTML;
@@ -583,7 +583,7 @@ HTML;
     private function pinterest(): array
     {
         $table = $this->table(['Image', 'Size', 'Status'], [
-            ['Standard Pin', '1000 × 1500 px (2:3)', 'Third-party recommendation'],
+            ['Standard Pin', '1000 × 1500 px (2:3)', 'Official recommendation'],
             ['Minimum for a sharp Pin', '600 × 900 px', 'Third-party recommendation'],
             ['File size', 'Up to 20 MB', 'Third-party recommendation'],
             ['Formats', 'JPG or PNG', 'Third-party recommendation'],
@@ -595,7 +595,7 @@ HTML;
 {$this->checkCta('check whether your image will be cropped as a Pin.')}
 <h2>Pinterest image sizes at a glance</h2>
 {$table}
-<p>Pinterest doesn't publish its organic Pin specifications on a single official page we could confirm, so every value here is a recommendation rather than a hard rule.</p>
+<p>Pinterest's own <a href="https://help.pinterest.com/en/business/article/pinterest-product-specs">product specs</a> recommend a 2:3 ratio, which is 1000 × 1500 px, and warn that Pins taller than 2:3 may be cut off in the feed. These are recommendations rather than hard limits; the file-size figure below is widely published but not confirmed on that page.</p>
 <h2>Why 2:3</h2>
 <p>Pins sit in narrow columns, so vertical images take up more space and get noticed. A 2:3 image (for example 1000 × 1500 px) fills the column without being cut off; very tall images may be shortened in the feed, and square or landscape images look small.</p>
 <h2>Resolution and file size</h2>
@@ -625,7 +625,7 @@ HTML;
             ['Can I upload a square image to Pinterest?', 'Yes, but it appears smaller in the feed than a 2:3 Pin and may be less noticeable.'],
         ])}
 {$this->sources([
-            ['Pinterest Pin sizes: widely published guidance; no single official specification page found', null],
+            ['Pinterest Help: product specs (recommends 2:3, 1000 × 1500 px; checked 16 December 2026)', 'https://help.pinterest.com/en/business/article/pinterest-product-specs'],
         ])}
 {$this->related(['hub', 'instagram', 'og'])}
 HTML;

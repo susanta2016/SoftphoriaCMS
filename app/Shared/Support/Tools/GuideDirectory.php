@@ -48,6 +48,20 @@ class GuideDirectory
     /**
      * @return Collection<int, array{key: string, title: string, description: string, tool: Tool|null, guides: Collection<int, Page>}>
      */
+    /**
+     * The tool a guide belongs to, by the same slug rules as groups().
+     */
+    public static function toolSlugFor(string $guideSlug): ?string
+    {
+        foreach (self::TOPICS as [, , $pattern, $toolSlug]) {
+            if (preg_match($pattern, $guideSlug)) {
+                return $toolSlug;
+            }
+        }
+
+        return null;
+    }
+
     public function groups(): Collection
     {
         $guides = Page::query()

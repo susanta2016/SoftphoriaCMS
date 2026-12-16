@@ -6,9 +6,11 @@ use App\Enums\PageStatus;
 use App\Filament\Support\Seo\SeoFields;
 use App\Models\Media;
 use App\Models\Page;
+use App\Models\Tool;
 use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Seo\SchemaOrg;
 use App\Shared\Support\Seo\SeoTagBuilder;
+use App\Shared\Support\Tools\GuideDirectory;
 use Illuminate\Contracts\View\View;
 
 /**
@@ -50,7 +52,7 @@ class PageContentRenderer
             'title' => $page->title,
             'description' => $page->summary,
             'canonical' => SeoFields::autoCanonicalUrl($page->publicPath()),
-            'image' => $page->featuredImage,
+            'image' => $page->featuredImage ?? self::guideToolImage($page),
             'type' => 'article',
             'published_at' => $page->publish_at ?? $page->created_at,
             'modified_at' => $page->updated_at,
@@ -85,5 +87,17 @@ class PageContentRenderer
             'logo' => $logo,
             'showChrome' => ! $isMaintenancePage,
         ]);
+    }
+
+    /**
+     * A tool guide without its own image shares its tool's screenshot.
+     */
+    private static function guideToolImage(Page $page): ?Media
+    {
+        if (! $page->is_tool_guide || ! ($slug = GuideDirectory::toolSlugFor($page->slug))) {
+            return null;
+        }
+
+        return Tool::query()->live()->where('slug', $slug)->with('seo.ogImage')->first()?->seo?->ogImage;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\BlogPosts\Pages;
 
 use App\Filament\Resources\BlogPosts\BlogPostResource;
+use App\Filament\Support\EditorialActions;
 use App\Filament\Support\Seo\SavesSeoMetadata;
 use App\Models\BlogPost;
 use Filament\Actions\Action;
@@ -27,6 +28,7 @@ class EditBlogPost extends EditRecord
                 ->color('gray')
                 ->url(fn (BlogPost $record): string => $record->url(), shouldOpenInNewTab: true)
                 ->visible(fn (BlogPost $record): bool => $record->isLive()),
+            ...EditorialActions::all(),
             DeleteAction::make()->requiresConfirmation(),
         ];
     }

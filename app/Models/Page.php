@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PageStatus;
 use App\Enums\PageTemplate;
 use App\Models\Concerns\HasPublicId;
+use App\Shared\Support\Editorial\HasEditorialReview;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable(['title', 'slug', 'template', 'is_tool_guide', 'status', 'summary', 'publish_at', 'featured_image_id'])]
 class Page extends Model
 {
-    use HasPublicId, SoftDeletes;
+    use HasEditorialReview, HasPublicId, SoftDeletes;
 
     protected function casts(): array
     {

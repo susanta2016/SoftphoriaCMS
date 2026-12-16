@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BlogCommentStatus;
 use App\Enums\BlogPostStatus;
 use App\Shared\Support\Blog\BlogContent;
+use App\Shared\Support\Editorial\HasEditorialReview;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 ])]
 class BlogPost extends Model
 {
+    use HasEditorialReview;
+
     protected function casts(): array
     {
         return [

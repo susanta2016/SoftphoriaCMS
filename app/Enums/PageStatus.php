@@ -16,6 +16,8 @@ use Filament\Support\Contracts\HasLabel;
 enum PageStatus: string implements HasColor, HasLabel
 {
     case Draft = 'draft';
+    case InReview = 'in_review';
+    case Approved = 'approved';
     case Scheduled = 'scheduled';
     case Published = 'published';
     case Archived = 'archived';
@@ -24,6 +26,8 @@ enum PageStatus: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Draft => 'Draft',
+            self::InReview => 'Editorial review',
+            self::Approved => 'Approved',
             self::Scheduled => 'Scheduled',
             self::Published => 'Published',
             self::Archived => 'Archived',
@@ -34,6 +38,8 @@ enum PageStatus: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Draft => 'gray',
+            self::InReview => 'info',
+            self::Approved => 'primary',
             self::Scheduled => 'warning',
             self::Published => 'success',
             self::Archived => 'danger',

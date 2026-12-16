@@ -7,6 +7,7 @@ use App\Models\Tool;
 use App\Models\ToolRedirect;
 use App\Models\User;
 use App\Shared\Services\AuditLogService;
+use App\Shared\Support\Editorial\EditorialWorkflow;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,6 +39,7 @@ class ToolPublisher
             'Tool functionality' => blank($tool->functionality),
             'A tool functionality available in this deployment' => filled($tool->functionality) && ! $this->registry->has($tool->functionality),
             'Page heading (H1)' => blank($tool->heading),
+            'Editorial approval (move it to Editorial review, then Approved)' => ! app(EditorialWorkflow::class)->allows($tool, 'published'),
             'SEO title' => blank($tool->seo?->meta_title),
             'Meta description' => blank($tool->seo?->meta_description),
         ]));

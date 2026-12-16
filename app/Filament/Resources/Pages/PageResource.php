@@ -18,9 +18,11 @@ use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Resources\Pages\Schemas\PageForm;
 use App\Filament\Resources\Pages\Tables\PagesTable;
+use App\Filament\Support\EditorialActions;
 use App\Models\Menu;
 use App\Models\Page;
 use App\Models\User;
+use App\Shared\Support\Editorial\EditorialWorkflow;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -85,6 +87,8 @@ class PageResource extends Resource
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
             ->visible(fn (Page $record): bool => $record->status !== PageStatus::Published)
+            ->disabled(fn (Page $record): bool => EditorialActions::blocks($record))
+            ->tooltip(fn (Page $record): ?string => EditorialActions::blocks($record) ? EditorialWorkflow::BLOCKED_MESSAGE : null)
             ->requiresConfirmation()
             ->modalDescription(fn (Page $record): string => "Publish \"{$record->title}\"?")
             ->action(function (Page $record): void {
@@ -141,6 +145,8 @@ class PageResource extends Resource
             ->label('Schedule')
             ->icon(Heroicon::OutlinedClock)
             ->color('gray')
+            ->disabled(fn (Page $record): bool => EditorialActions::blocks($record, 'scheduled'))
+            ->tooltip(fn (Page $record): ?string => EditorialActions::blocks($record, 'scheduled') ? EditorialWorkflow::BLOCKED_MESSAGE : null)
             ->schema([
                 DateTimePicker::make('publish_at')
                     ->label('Publish at')

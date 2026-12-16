@@ -45,8 +45,11 @@
                         @if ($blog->get('show_author') && $post->author)
                             <span class="flex items-center gap-2.5">
                                 <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-accent text-xs font-bold text-white" aria-hidden="true">{{ $initials($post->author->name) }}</span>
-                                <span class="font-semibold text-brand-navy">{{ $post->author->name }}</span>
+                                <span class="font-semibold text-brand-navy"><a href="{{ url('/about') }}" class="hover:underline">{{ $post->author->name }}</a></span>
                             </span>
+                            <span aria-hidden="true" class="hidden sm:inline">·</span>
+                        @elseif ($blog->get('show_author'))
+                            <span>By <a href="{{ url('/about') }}" class="font-semibold text-brand-navy hover:underline">{{ $siteName }}</a></span>
                             <span aria-hidden="true" class="hidden sm:inline">·</span>
                         @endif
                         <time datetime="{{ $post->published_at?->toAtomString() }}">{{ $post->published_at?->format('F j, Y') }}</time>
@@ -57,6 +60,10 @@
                         @if ($post->updated_at && $post->published_at && $post->updated_at->gt($post->published_at->copy()->addDay()))
                             <span aria-hidden="true">·</span>
                             <span>Updated <time datetime="{{ $post->updated_at->toAtomString() }}">{{ $post->updated_at->format('M j, Y') }}</time></span>
+                        @endif
+                        @if ($post->last_reviewed_at)
+                            <span aria-hidden="true">·</span>
+                            <span>Last reviewed <time datetime="{{ $post->last_reviewed_at->toAtomString() }}">{{ $post->last_reviewed_at->format('M j, Y') }}</time></span>
                         @endif
                     </div>
                 </div>

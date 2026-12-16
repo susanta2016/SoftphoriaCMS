@@ -6,6 +6,8 @@ use App\Enums\PageStatus;
 use App\Models\Page;
 use App\Models\User;
 use App\Shared\Services\AuditLogService;
+use App\Shared\Support\Editorial\EditorialWorkflow;
+use Illuminate\Validation\ValidationException;
 
 /**
  * $actor is nullable to also serve PublishDuePagesCommand — the scheduler
@@ -17,6 +19,10 @@ class PublishPageAction
 
     public function handle(Page $page, ?User $actor): Page
     {
+        if (! app(EditorialWorkflow::class)->allows($page, 'published')) {
+            throw ValidationException::withMessages(['status' => EditorialWorkflow::BLOCKED_MESSAGE]);
+        }
+
         $page->status = PageStatus::Published;
         $page->publish_at ??= now();
         $page->updated_by = $actor?->getKey();

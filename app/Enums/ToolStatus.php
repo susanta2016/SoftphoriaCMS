@@ -12,6 +12,8 @@ use Filament\Support\Contracts\HasLabel;
 enum ToolStatus: string implements HasColor, HasLabel
 {
     case Draft = 'draft';
+    case InReview = 'in_review';
+    case Approved = 'approved';
     case Published = 'published';
     case Unpublished = 'unpublished';
 
@@ -19,6 +21,8 @@ enum ToolStatus: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Draft => 'Draft',
+            self::InReview => 'Editorial review',
+            self::Approved => 'Approved',
             self::Published => 'Published',
             self::Unpublished => 'Unpublished',
         };
@@ -28,6 +32,8 @@ enum ToolStatus: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Draft => 'gray',
+            self::InReview => 'info',
+            self::Approved => 'primary',
             self::Published => 'success',
             self::Unpublished => 'warning',
         };
