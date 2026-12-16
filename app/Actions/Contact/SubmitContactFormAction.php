@@ -6,6 +6,7 @@ use App\Enums\EmailRecipientType;
 use App\Models\ContactSubmission;
 use App\Models\Role;
 use App\Shared\Services\Notifications\TemplatedMailer;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -19,10 +20,23 @@ use Throwable;
  * codebase; every `admin`-role user is notified instead). A broken SMTP
  * config must never turn a successful submission into a 500 for the
  * visitor — the submission row is always saved first.
+ *
+ * Anti-relay (December 2026): the submitter receipt goes to an address
+ * anyone can type, so it carries NO visitor-typed content at all — not the
+ * message, not even the name. Only {{site_name}} is supplied; a template
+ * that still references {{message}}/{{name}} shows the literal token, it
+ * can never echo what was typed. The receipt is also capped per address
+ * and site-wide (config/spam.php `contact_receipt`); a capped receipt is
+ * skipped but the submission is still saved and the admins still notified.
+ * The full message lives on in the saved submission and the admin alert,
+ * where it is HTML-escaped.
  */
 class SubmitContactFormAction
 {
-    public function __construct(private readonly TemplatedMailer $mailer) {}
+    public function __construct(
+        private readonly TemplatedMailer $mailer,
+        private readonly OutboundEmailLimiter $limiter,
+    ) {}
 
     /**
      * $ipAddress/$userAgent record the submission's source so spam that
@@ -38,26 +52,21 @@ class SubmitContactFormAction
             'user_agent' => $userAgent !== null ? mb_substr($userAgent, 0, 512) : null,
         ]);
 
-        $variables = [
-            'name' => $submission->name,
-            'email' => $submission->email,
-            'phone' => $submission->phone ?? '',
-            'message' => $submission->message,
-        ];
-
-        $this->notifySubmitter($submission, $variables);
-        $this->notifyAdmins($submission, $variables);
+        $this->notifySubmitter($submission);
+        $this->notifyAdmins($submission);
 
         return $submission;
     }
 
-    /**
-     * @param  array<string, string>  $variables
-     */
-    private function notifySubmitter(ContactSubmission $submission, array $variables): void
+    private function notifySubmitter(ContactSubmission $submission): void
     {
+        if (! $this->limiter->allow('contact_receipt', $submission->email)) {
+            return;
+        }
+
         try {
-            $this->mailer->send('contact_form_submitted', EmailRecipientType::User, $submission->email, $variables);
+            // Deliberately no variables: see the class docblock.
+            $this->mailer->send('contact_form_submitted', EmailRecipientType::User, $submission->email);
         } catch (Throwable $exception) {
             Log::warning('Contact form submitter receipt email failed to send', [
                 'submission_id' => $submission->id,
@@ -66,10 +75,7 @@ class SubmitContactFormAction
         }
     }
 
-    /**
-     * @param  array<string, string>  $variables
-     */
-    private function notifyAdmins(ContactSubmission $submission, array $variables): void
+    private function notifyAdmins(ContactSubmission $submission): void
     {
         $adminRole = Role::query()->where('slug', 'admin')->first();
 
@@ -77,9 +83,19 @@ class SubmitContactFormAction
             return;
         }
 
+        $plain = [
+            'name' => (string) $submission->name,
+            'email' => (string) $submission->email,
+            'phone' => (string) ($submission->phone ?? ''),
+            'message' => (string) $submission->message,
+        ];
+        // Visitor-typed text is escaped for the HTML part; the subject and
+        // plain-text part get the raw values.
+        $html = array_map(fn (string $value): string => e($value), $plain);
+
         foreach ($adminRole->users as $admin) {
             try {
-                $this->mailer->send('contact_form_submitted', EmailRecipientType::Admin, $admin->email, $variables);
+                $this->mailer->send('contact_form_submitted', EmailRecipientType::Admin, $admin->email, $html, $plain);
             } catch (Throwable $exception) {
                 Log::warning('Contact form admin notification failed to send', [
                     'submission_id' => $submission->id,

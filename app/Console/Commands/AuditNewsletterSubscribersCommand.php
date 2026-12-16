@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\Newsletter\Webhook\SesFeedbackLedger;
+use App\Models\NewsletterSubscriber;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -23,12 +25,17 @@ class AuditNewsletterSubscribersCommand extends Command
 {
     protected $signature = 'newsletter:audit-subscribers
         {--json : Print the report as JSON}
-        {--burst=5 : Signups within one minute at or above which that minute is flagged as a burst}';
+        {--burst=5 : Signups within one minute at or above which that minute is flagged as a burst}
+        {--lookup= : Report the record for ONE address (e.g. an address named in a provider abuse report) without printing it}';
 
     protected $description = 'Read-only consent/deliverability audit of newsletter subscribers (no data is changed, no addresses printed)';
 
     public function handle(): int
     {
+        if (filled($this->option('lookup'))) {
+            return $this->lookup((string) $this->option('lookup'));
+        }
+
         $subscribers = fn () => DB::table('newsletter_subscribers');
 
         $byStatus = $subscribers()->select('status', DB::raw('COUNT(*) as total'))->groupBy('status')->pluck('total', 'status')
@@ -203,5 +210,50 @@ class AuditNewsletterSubscribersCommand extends Command
         $this->line('SES feedback ledger: '.json_encode($report['ses_feedback_ledger']));
         $this->newLine();
         $this->comment('No data was changed. No email addresses were printed.');
+    }
+
+    /**
+     * Read-only facts about one address: its subscriber row (timestamps,
+     * status, source — never the token), whether it is on the suppression
+     * list, and SES feedback ledger events for it. The address itself is
+     * never echoed back, only a short hash prefix to correlate with logs.
+     */
+    private function lookup(string $email): int
+    {
+        $email = NewsletterSubscriber::normalizeEmail($email);
+        $row = DB::table('newsletter_subscribers')->where('email', $email)->first();
+
+        $report = [
+            'generated_at' => now()->toIso8601String(),
+            'address_hash_prefix' => substr(SesFeedbackLedger::hashEmail($email), 0, 16),
+            'subscriber_row' => $row === null ? null : [
+                'id' => $row->id,
+                'status' => $row->status,
+                'source' => $row->source,
+                'created_at' => $row->created_at,
+                'updated_at' => $row->updated_at,
+                'consented_at' => $row->consented_at,
+                'confirmed_at' => $row->confirmed_at,
+                'unsubscribed_at' => $row->unsubscribed_at,
+                'has_live_confirmation_token' => $row->confirmation_token_hash !== null
+                    && ($row->confirmation_expires_at === null || Carbon::parse($row->confirmation_expires_at)->isFuture()),
+                'confirmation_expires_at' => $row->confirmation_expires_at,
+                'ses_event_type' => $row->ses_event_type ?? null,
+                'ses_event_at' => $row->ses_event_at ?? null,
+            ],
+            'suppression' => Schema::hasTable('newsletter_suppressions')
+                ? DB::table('newsletter_suppressions')->where('email', $email)->first(['reason', 'created_at'])
+                : 'table not present',
+            'ses_feedback_events' => Schema::hasTable('ses_feedback_events')
+                ? DB::table('ses_feedback_events')->where('recipient_hash', SesFeedbackLedger::hashEmail($email))
+                    ->orderBy('occurred_at')->get(['event_type', 'bounce_type', 'sub_type', 'occurred_at'])->all()
+                : 'table not present',
+            'note' => 'updated_at changes on every resend (token rotation), so updated_at > created_at on a pending row means the form was submitted for this address more than once.',
+        ];
+
+        $this->line((string) json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        $this->comment('No data was changed. The address was not printed.');
+
+        return self::SUCCESS;
     }
 }

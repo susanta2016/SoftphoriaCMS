@@ -9,6 +9,7 @@ use App\Enums\EmailRecipientType;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Shared\Services\Notifications\TemplatedMailer;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -28,7 +29,10 @@ class RegisterFreeUserAction
     use GeneratesVerificationTokens;
     use SavesOptionalRegistrationProfile;
 
-    public function __construct(private readonly TemplatedMailer $mailer) {}
+    public function __construct(
+        private readonly TemplatedMailer $mailer,
+        private readonly OutboundEmailLimiter $limiter,
+    ) {}
 
     /**
      * @param  array{name: string, username: string, email: string, password: string, phone_number?: ?string, address?: ?string, zip_code?: ?string, light_post_action?: ?string, light_message?: ?string}  $data
@@ -53,6 +57,13 @@ class RegisterFreeUserAction
         // A broken SMTP config must never turn a successful signup into a
         // 500 for the visitor — the user is already saved above, and
         // resend-verification exists precisely to recover from this.
+        // Site-wide cap on registration email (config/spam.php 'registration'):
+        // a capped signup still creates the account; the member can use
+        // resend-verification later.
+        if (! $this->limiter->allow('registration', $user->email)) {
+            return $user;
+        }
+
         try {
             $this->mailer->send('user_registered', EmailRecipientType::User, $user->email, [
                 'user_name' => $user->name,

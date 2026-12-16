@@ -48,6 +48,7 @@ class EmailTemplateSeeder extends Seeder
                 $htmlBody = $this->pick($definition['default_html_body'] ?? null, $recipient)
                     ?? $this->defaultHtmlBody($definition['label'], $recipientType);
                 $textBody = $this->pick($definition['default_text_body'] ?? null, $recipient);
+                $variables = $this->variablesFor($definition, $recipient);
 
                 $template = EmailTemplate::query()->firstOrCreate(
                     ['notification_key' => $key, 'recipient_type' => $recipient],
@@ -56,7 +57,7 @@ class EmailTemplateSeeder extends Seeder
                         'subject' => $subject,
                         'html_body' => $htmlBody,
                         'text_body' => $textBody,
-                        'available_variables' => $definition['variables'],
+                        'available_variables' => $variables,
                     ],
                 );
 
@@ -65,8 +66,8 @@ class EmailTemplateSeeder extends Seeder
                     // (what the sending action actually supplies), never
                     // admin-authored copy — always kept in sync so the
                     // editor lists every variable a key now supports.
-                    if ($template->available_variables !== $definition['variables']) {
-                        $template->available_variables = $definition['variables'];
+                    if ($template->available_variables !== $variables) {
+                        $template->available_variables = $variables;
                         $template->save();
                     }
 
@@ -120,6 +121,20 @@ class EmailTemplateSeeder extends Seeder
         }
 
         return $value;
+    }
+
+    /**
+     * `variables` is a plain list (same for every recipient) or, like the
+     * default_* values, keyed by recipient type — e.g. contact_form_submitted,
+     * whose visitor receipt must not offer the visitor-typed fields.
+     *
+     * @return list<string>
+     */
+    private function variablesFor(array $definition, string $recipient): array
+    {
+        $variables = $definition['variables'] ?? [];
+
+        return array_is_list($variables) ? $variables : array_values($variables[$recipient] ?? []);
     }
 
     private function defaultSubject(string $label, EmailRecipientType $recipient): string

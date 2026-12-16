@@ -7,6 +7,7 @@ use App\Enums\GratitudeJournalVisibility;
 use App\Enums\LightPostSource;
 use App\Models\User;
 use App\Shared\Services\Notifications\TemplatedMailer;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -50,6 +51,12 @@ trait CreatesLightPostOnRegistration
             'content' => $content,
             'visibility' => GratitudeJournalVisibility::Public,
         ]);
+
+        // Registration emails a typed-in address (before payment, for Pro):
+        // capped like the other registration email (config/spam.php).
+        if (! app(OutboundEmailLimiter::class)->allow('registration_light_post', $user->email)) {
+            return;
+        }
 
         // A broken SMTP config must never turn a successful signup into a
         // 500 for the visitor — the Light Post is already saved above.

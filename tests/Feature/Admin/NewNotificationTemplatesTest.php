@@ -87,9 +87,10 @@ class NewNotificationTemplatesTest extends TestCase
                 'variables' => ['user_name' => 'Jane Doe', 'visibility_label' => 'Private', 'journal_url' => 'https://example.com/journal'],
                 'expect' => ['Jane Doe', 'Private', 'https://example.com/journal'],
             ],
+            // Anti-relay: the receipt takes no visitor-typed values at all.
             'inspirational_resource_pending' => [
-                'variables' => ['submitter_name' => 'Jane Doe', 'subject' => 'A Very Specific Story Title'],
-                'expect' => ['Jane Doe', 'A Very Specific Story Title'],
+                'variables' => [],
+                'expect' => ['awaiting review'],
             ],
             'inspirational_resource_published' => [
                 'variables' => ['submitter_name' => 'Jane Doe', 'subject' => 'A Very Specific Story Title', 'resource_url' => 'https://example.com/resources/abc'],

@@ -10,6 +10,7 @@ use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Seo\SeoTagBuilder;
 use App\Shared\Support\Spam\FormTimeTrap;
 use App\Shared\Support\Spam\MaxLinks;
+use App\Shared\Support\Spam\Turnstile;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,7 +64,7 @@ class InspirationalResourceSubmissionController extends Controller
         ]);
     }
 
-    public function store(Request $request, CreateResourceSubmissionAction $action, FormTimeTrap $timeTrap): RedirectResponse
+    public function store(Request $request, CreateResourceSubmissionAction $action, FormTimeTrap $timeTrap, Turnstile $turnstile): RedirectResponse
     {
         $user = Auth::user();
         $silentSuccess = fn (): RedirectResponse => redirect()->route('inspirational-resources.create')
@@ -108,6 +109,15 @@ class InspirationalResourceSubmissionController extends Controller
             $this->logDiscarded($request, 'time-trap');
 
             return $silentSuccess();
+        }
+
+        // Server-side Turnstile check (guests only — see Turnstile::passes()).
+        if (! $turnstile->passes($request, 'resource_submission')) {
+            $this->logDiscarded($request, 'turnstile');
+
+            return redirect()->route('inspirational-resources.create')
+                ->withErrors(['turnstile' => Turnstile::FAILURE_MESSAGE])
+                ->withInput();
         }
 
         $data = $validator->validated();

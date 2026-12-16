@@ -249,10 +249,11 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->prefix('account')->na
 Route::get('/poetry-prose', [PoetryProseController::class, 'index'])->name('poetry-prose.index');
 // The Poetry/Prose "Submit Your Writing" form — registered before the
 // {poetryProse:slug} wildcard so /poetry-prose/submit always matches it.
-// Throttled 6 per minute per IP.
+// Throttled per IP by the 'poetry-submit' limiter (AppServiceProvider);
+// honeypot, time trap and Turnstile are the other spam layers.
 Route::get('/poetry-prose/submit', [PoetryProseSubmissionController::class, 'create'])->name('poetry-prose.create');
 Route::post('/poetry-prose/submit', [PoetryProseSubmissionController::class, 'store'])
-    ->middleware('throttle:6,1')
+    ->middleware('throttle:poetry-submit')
     ->name('poetry-prose.submit');
 Route::get('/poetry-prose/{poetryProse:slug}', [PoetryProseController::class, 'show'])->name('poetry-prose.show');
 Route::post('/poetry-prose/{poetryProse:slug}/reviews', [PoetryProseReviewController::class, 'store'])

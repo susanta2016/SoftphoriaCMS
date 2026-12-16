@@ -9,6 +9,7 @@ use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Seo\SeoTagBuilder;
 use App\Shared\Support\Spam\FormTimeTrap;
 use App\Shared\Support\Spam\MaxLinks;
+use App\Shared\Support\Spam\Turnstile;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class ContactController extends Controller
         ]);
     }
 
-    public function store(Request $request, SubmitContactFormAction $action, FormTimeTrap $timeTrap): RedirectResponse
+    public function store(Request $request, SubmitContactFormAction $action, FormTimeTrap $timeTrap, Turnstile $turnstile): RedirectResponse
     {
         $silentSuccess = fn (): RedirectResponse => redirect()->route('contact.index')
             ->with('status', 'Thank you — your message has been received.');
@@ -101,6 +102,18 @@ class ContactController extends Controller
             $this->logDiscarded($request, 'time-trap');
 
             return $silentSuccess();
+        }
+
+        // Server-side Turnstile check (guests only — see Turnstile::passes()).
+        // Last because it is the only check that makes a network call. A
+        // failure is shown, so a real person whose widget did not finish can
+        // retry; nothing is saved or emailed.
+        if (! $turnstile->passes($request, 'contact_form', (string) $validator->validated()['email'])) {
+            $this->logDiscarded($request, 'turnstile');
+
+            return redirect()->route('contact.index')
+                ->withErrors(['turnstile' => Turnstile::FAILURE_MESSAGE])
+                ->withInput();
         }
 
         $action->handle($validator->validated(), $request->ip(), $request->userAgent());

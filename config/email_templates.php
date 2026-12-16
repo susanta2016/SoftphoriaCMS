@@ -207,7 +207,13 @@ return [
     'contact_form_submitted' => [
         'label' => 'Contact Form',
         'recipients' => ['user', 'admin'],
-        'variables' => ['name', 'email', 'phone', 'message', 'site_name'],
+        // Per recipient: the submitter receipt goes to an address anyone can
+        // type, so it is given NO visitor-typed values (anti-relay —
+        // SubmitContactFormAction); only the admin alert carries them.
+        'variables' => [
+            'user' => ['site_name'],
+            'admin' => ['name', 'email', 'phone', 'message', 'site_name'],
+        ],
         // Per-recipient content (EmailTemplateSeeder supports a
         // recipient-keyed array here) — the submitter gets a plain
         // acknowledgement, the admin gets the actual submitted details so
@@ -218,13 +224,11 @@ return [
         ],
         'default_html_body' => [
             'user' => <<<'HTML'
-                Hi {{name}},
+                Hello,
 
-                Thank you for reaching out to {{site_name}}. We've received your message and will get back to you as soon as we can.
+                Thank you for contacting {{site_name}}. We've received your message and will get back to you as soon as we can.
 
-                Here's a copy of what you sent:
-
-                "{{message}}"
+                If you didn't contact us, you can safely ignore this email.
                 HTML,
             'admin' => <<<'HTML'
                 A new contact form submission was received on {{site_name}}.
@@ -239,13 +243,11 @@ return [
         ],
         'default_text_body' => [
             'user' => <<<'TEXT'
-                Hi {{name}},
+                Hello,
 
-                Thank you for reaching out to {{site_name}}. We've received your message and will get back to you as soon as we can.
+                Thank you for contacting {{site_name}}. We've received your message and will get back to you as soon as we can.
 
-                Here's a copy of what you sent:
-
-                "{{message}}"
+                If you didn't contact us, you can safely ignore this email.
                 TEXT,
             'admin' => <<<'TEXT'
                 A new contact form submission was received on {{site_name}}.
@@ -334,21 +336,23 @@ return [
     'inspirational_resource_pending' => [
         'label' => 'Inspirational Resource Received (Pending Review)',
         'recipients' => ['user'],
-        'variables' => ['submitter_name', 'subject', 'site_name'],
+        // Sent to a typed-in address: no visitor-typed values (anti-relay —
+        // CreateResourceSubmissionAction).
+        'variables' => ['site_name'],
         'default_subject' => '{{site_name}} — We Received Your Submission',
         'default_html_body' => <<<'HTML'
-            Hi {{submitter_name}},
+            Hello,
 
-            Thank you for submitting "{{subject}}" to {{site_name}}. Your submission has been received and is currently awaiting review.
+            Thank you for your submission to {{site_name}}. It has been received and is currently awaiting review. We'll let you know as soon as it has been reviewed.
 
-            We'll let you know as soon as it has been reviewed.
+            If you didn't submit anything, you can safely ignore this email.
             HTML,
         'default_text_body' => <<<'TEXT'
-            Hi {{submitter_name}},
+            Hello,
 
-            Thank you for submitting "{{subject}}" to {{site_name}}. Your submission has been received and is currently awaiting review.
+            Thank you for your submission to {{site_name}}. It has been received and is currently awaiting review. We'll let you know as soon as it has been reviewed.
 
-            We'll let you know as soon as it has been reviewed.
+            If you didn't submit anything, you can safely ignore this email.
             TEXT,
     ],
 
@@ -408,17 +412,23 @@ return [
     'poetry_prose_submission_pending' => [
         'label' => 'Poetry/Prose Writing Received (Pending Review)',
         'recipients' => ['user'],
-        'variables' => ['submitter_name', 'subject', 'site_name'],
+        // Sent to a typed-in address: no visitor-typed values (anti-relay —
+        // CreatePoetryProseSubmissionAction).
+        'variables' => ['site_name'],
         'default_subject' => '{{site_name}} — We Received Your Writing',
         'default_html_body' => <<<'HTML'
-            Hi {{submitter_name}},
+            Hello,
 
-            Thank you for sharing "{{subject}}" with {{site_name}}. Your writing has been received and is currently awaiting review.
+            Thank you for sharing your writing with {{site_name}}. It has been received and is currently awaiting review.
+
+            If you didn't submit anything, you can safely ignore this email.
             HTML,
         'default_text_body' => <<<'TEXT'
-            Hi {{submitter_name}},
+            Hello,
 
-            Thank you for sharing "{{subject}}" with {{site_name}}. Your writing has been received and is currently awaiting review.
+            Thank you for sharing your writing with {{site_name}}. It has been received and is currently awaiting review.
+
+            If you didn't submit anything, you can safely ignore this email.
             TEXT,
     ],
 

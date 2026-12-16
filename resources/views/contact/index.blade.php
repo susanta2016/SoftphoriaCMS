@@ -131,6 +131,8 @@
                             </div>
                         </div>
 
+                        <x-turnstile class="mt-6" action="contact_form" :guests-only="false" />
+
                         <div class="mt-8">
                             <button
                                 type="submit"

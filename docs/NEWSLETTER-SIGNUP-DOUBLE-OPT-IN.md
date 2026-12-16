@@ -14,12 +14,19 @@ sent** — so all feedback came from transactional email). Companion docs:
 Spam defences, in order:
 
 1. **Per-IP limits** — limiter `newsletter-subscribe` (AppServiceProvider):
-   6/min, 20/hour, 50/day (`config/newsletter.php` → `signup_limits`).
+   3/min, 10/hour, 20/day (`config/newsletter.php` → `signup_limits`). A
+   limited request gets HTTP 429 and nothing is saved or sent.
 2. **Honeypot** `hp_website` — off-screen, `aria-hidden`, `tabindex=-1`,
    password-manager ignore attributes. Filled → silently discarded.
 3. **Validation** (`email`, max 255).
 4. **Time trap** (`FormTimeTrap`, same as Contact Us) — the form carries an
    encrypted render timestamp; missing/forged/under 3 s → silently discarded.
+   **Cloudflare Turnstile** (`App\Shared\Support\Spam\Turnstile`, when
+   `TURNSTILE_ENABLED=true`) — the widget token is verified server-side
+   against `siteverify` with the secret key, expected action
+   `newsletter_signup` and optional hostnames. Fails closed (no secret, network
+   error, non-200, wrong action/hostname). A failure shows a retry message;
+   nothing saved or sent.
 5. **Suppression** — a subscriber row that is bounced/complained/suppressed/
    invalid, or any non-unsubscribe entry on `newsletter_suppressions`, is
    refused (nothing written, nothing sent).
@@ -27,6 +34,13 @@ Spam defences, in order:
    per 24 h per address, whoever submits (`confirmation.resend_*`; keyed by a
    hash of the address in the cache). A capped request keeps the link already
    sent — no token rotation, no email.
+   **Site-wide caps** — at most `confirmation.global_max_per_hour` (20) and
+   `global_max_per_day` (60) confirmation emails in total, across all IPs and
+   addresses (env `NEWSLETTER_CONFIRMATION_MAX_PER_HOUR/_PER_DAY`). Reaching
+   one logs a warning; the visitor still gets the generic message. All caps
+   are enforced by the shared `OutboundEmailLimiter` (check-and-count under
+   a per-limit Redis lock — see docs/PUBLIC-FORM-SPAM-PROTECTION.md); per-address caps
+   are counted first so hammering one address can't drain the global budget.
 
 **Every outcome shows the same message** (`NewsletterController::GENERIC_SIGNUP_MESSAGE`),
 so the form can't reveal whether an address is subscribed, bounced or
@@ -110,6 +124,11 @@ complaint or invalid (`TemplatedMailer::send()`).
 `transactional_suppression.enabled` (env `TRANSACTIONAL_SUPPRESSION_ENABLED`,
 true), `.reasons`, `.exempt_templates`.
 
+Turnstile: `config/services.php` → `turnstile` (env `TURNSTILE_ENABLED`,
+`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_ALLOWED_HOSTNAMES`).
+Read-only lookup of one reported address (prints no address or token):
+`php artisan newsletter:audit-subscribers --lookup=<address>`.
+
 ## 5. Deployment (JacobCMS)
 
 Pushing to `JacobCMS` auto-deploys (build, migrate, recreate, view:clear).
@@ -123,7 +142,14 @@ Pushing to `JacobCMS` auto-deploys (build, migrate, recreate, view:clear).
 3. No seeder needed — the email templates are unchanged. Make sure the
    `newsletter_confirmation` template body (admin → Email Templates) says
    the link opens a page where they must press **Confirm Subscription**.
-4. No `.env` change required (all new settings have safe defaults).
+4. Turnstile (added after the AWS sample of 2026-12-08): create a Turnstile
+   widget for `allthethingslight.com` in the Cloudflare dashboard (works
+   without proxying the site through Cloudflare), then set in the prod
+   `.env`: `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`,
+   `TURNSTILE_ALLOWED_HOSTNAMES=allthethingslight.com,www.allthethingslight.com`,
+   `TURNSTILE_ENABLED=true`, then recreate the containers (`.env` is read at
+   container creation — see docs/PUBLIC-FORM-SPAM-PROTECTION.md §7). Set the keys
+   before the flag — enabled without a secret rejects every signup.
 5. After deploy: run the read-only audit
    `docker exec softphoria_app php artisan newsletter:audit-subscribers`
    and keep the output for the AWS case. Open a confirmation link from a test
@@ -139,8 +165,7 @@ GET URL is unchanged — with old code a GET would confirm again).
 ## 6. Residual risks
 
 - A scanner that fully renders pages *and* clicks buttons could submit the
-  POST. Rare; adding a CAPTCHA would close it but needs approval of a
-  third-party dependency.
+  confirmation POST. Rare; Turnstile protects the signup, not the confirm page.
 - Rate limits/caps use the cache (Redis); a cache flush resets them.
 - `subscribed` rows without `confirmed_at` (single opt-in era / admin adds)
   are still sendable. Before any campaign, consider a re-permission campaign

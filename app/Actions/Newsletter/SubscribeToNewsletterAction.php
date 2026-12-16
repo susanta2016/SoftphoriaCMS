@@ -8,8 +8,8 @@ use App\Models\NewsletterSubscriber;
 use App\Modules\Newsletter\Support\SuppressionList;
 use App\Shared\Services\Notifications\TemplatedMailer;
 use App\Shared\Support\Logging\SafeExceptionContext;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -27,14 +27,18 @@ use Throwable;
  *
  * An address already bounced/complained (subscriber status or global
  * suppression list) cannot resubscribe through this form — that is only
- * ever lifted by an explicit admin action. Confirmation emails per address
- * are capped (config newsletter.confirmation.resend_*), whoever submits.
+ * ever lifted by an explicit admin action. Confirmation emails are capped
+ * per address (config newsletter.confirmation.resend_*) and site-wide
+ * (newsletter.confirmation.global_max_per_*), whoever submits and from
+ * however many IPs. Bot screening (honeypot, time trap, Turnstile) happens
+ * in NewsletterController before this action is called.
  */
 class SubscribeToNewsletterAction
 {
     public function __construct(
         private readonly TemplatedMailer $mailer,
         private readonly SuppressionList $suppressions,
+        private readonly OutboundEmailLimiter $limiter,
     ) {}
 
     public function handle(string $email, ?string $name = null): NewsletterSubscriptionOutcome
@@ -71,10 +75,6 @@ class SubscribeToNewsletterAction
         // request keeps the previously emailed (still valid) link instead of
         // rotating the token and sending another email.
         if (! $this->mayEmailConfirmation($email)) {
-            Log::info('Newsletter signup: confirmation email throttled for this address', [
-                'subscriber_id' => $subscriber?->getKey(),
-            ]);
-
             return NewsletterSubscriptionOutcome::ConfirmationThrottled;
         }
 
@@ -110,23 +110,17 @@ class SubscribeToNewsletterAction
     }
 
     /**
-     * Records the attempt when allowed. Keyed by a hash of the address, so
-     * the cache never holds the address itself.
+     * Per-address (cooldown + per day) then site-wide (per hour + per day)
+     * caps — see OutboundEmailLimiter for the race-safety and "never
+     * refunded" rules. Values: config/newsletter.php `confirmation.*`.
      */
     private function mayEmailConfirmation(string $email): bool
     {
-        $key = hash('sha256', $email);
-        $cooldown = "newsletter-confirmation-cooldown:{$key}";
-        $daily = "newsletter-confirmation-daily:{$key}";
-
-        if (RateLimiter::tooManyAttempts($cooldown, 1)
-            || RateLimiter::tooManyAttempts($daily, max(1, (int) config('newsletter.confirmation.resend_max_per_day', 3)))) {
-            return false;
-        }
-
-        RateLimiter::hit($cooldown, max(1, (int) config('newsletter.confirmation.resend_cooldown_minutes', 15)) * 60);
-        RateLimiter::hit($daily, 86400);
-
-        return true;
+        return $this->limiter->allow('newsletter_confirmation', $email, [
+            'cooldown_minutes' => (int) config('newsletter.confirmation.resend_cooldown_minutes', 15),
+            'max_per_address_per_day' => max(1, (int) config('newsletter.confirmation.resend_max_per_day', 3)),
+            'global_max_per_hour' => (int) config('newsletter.confirmation.global_max_per_hour', 20),
+            'global_max_per_day' => (int) config('newsletter.confirmation.global_max_per_day', 60),
+        ]);
     }
 }

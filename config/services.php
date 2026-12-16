@@ -52,4 +52,22 @@ return [
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
     ],
 
+    // Cloudflare Turnstile (App\Shared\Support\Spam\Turnstile) on public
+    // forms that send email to an address the visitor types in — currently
+    // the newsletter signup. Verified server-side with the secret key; the
+    // site key is the public one the widget uses. Off by default so local
+    // and test environments need no keys; production sets
+    // TURNSTILE_ENABLED=true plus both keys. Enabled without a secret key =
+    // every protected submission is rejected (fail closed).
+    'turnstile' => [
+        'enabled' => (bool) env('TURNSTILE_ENABLED', false),
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        // Optional: hostnames a token must have been solved on (comma-separated).
+        'allowed_hostnames' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TURNSTILE_ALLOWED_HOSTNAMES', '')),
+        ))),
+    ],
+
 ];

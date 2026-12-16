@@ -47,6 +47,9 @@
                     <input type="text" id="hp_website" name="hp_website" tabindex="-1" autocomplete="off">
                 </div>
 
+                {{-- Time trap: when this form was served (encrypted) — see FormTimeTrap / PoetryProseSubmissionController::store(). --}}
+                <input type="hidden" name="{{ \App\Shared\Support\Spam\FormTimeTrap::FIELD }}" value="{{ app(\App\Shared\Support\Spam\FormTimeTrap::class)->issue() }}">
+
                 @auth
                     <p class="mb-5 text-sm text-brand-navy/60">
                         Submitting as <span class="font-medium text-brand-navy">{{ auth()->user()->name }}</span> ({{ auth()->user()->email }}).
@@ -114,6 +117,8 @@
                         >{{ old('message') }}</textarea>
                     </div>
                 </div>
+
+                <x-turnstile class="mt-6" action="poetry_prose_submission" />
 
                 <div class="mt-8">
                     <button

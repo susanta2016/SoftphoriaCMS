@@ -44,9 +44,14 @@ class TemplatedMailer
      * an address that already complained. The log line never contains the
      * address.
      *
+     * $variables / $plainTextVariables work as in renderAsMailable(): a
+     * caller passing visitor-typed text HTML-escapes it in $variables and
+     * gives the raw values as $plainTextVariables (subject + text part).
+     *
      * @param  array<string, string>  $variables
+     * @param  array<string, string>|null  $plainTextVariables
      */
-    public function send(string $notificationKey, EmailRecipientType $recipientType, string $to, array $variables = []): void
+    public function send(string $notificationKey, EmailRecipientType $recipientType, string $to, array $variables = [], ?array $plainTextVariables = null): void
     {
         if (! in_array($notificationKey, (array) config('newsletter.transactional_suppression.exempt_templates', []), true)
             && ($reason = $this->suppressions->blockingTransactionalEmail($to)) !== null) {
@@ -58,7 +63,7 @@ class TemplatedMailer
             return;
         }
 
-        $mailable = $this->renderAsMailable($notificationKey, $recipientType, $variables);
+        $mailable = $this->renderAsMailable($notificationKey, $recipientType, $variables, $plainTextVariables);
 
         if ($mailable === null) {
             return;

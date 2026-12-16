@@ -143,6 +143,8 @@
                     </div>
                 </div>
 
+                <x-turnstile class="mt-6" action="resource_submission" />
+
                 <div class="mt-8">
                     <button
                         type="submit"

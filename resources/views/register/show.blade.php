@@ -142,6 +142,8 @@
                 <p data-light-post-counter class="mt-1 text-right text-xs text-brand-navy/50">0 / {{ $lightPostMaxLength }}</p>
             </div>
 
+            <x-turnstile class="mt-6" action="registration" :guests-only="false" />
+
             <div class="mt-6 space-y-3">
                 <button
                     type="submit"

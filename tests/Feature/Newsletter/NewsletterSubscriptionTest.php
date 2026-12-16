@@ -206,6 +206,8 @@ class NewsletterSubscriptionTest extends TestCase
 
     public function test_every_outcome_gets_the_same_message(): void
     {
+        // Six submissions from one IP: not what this test is about.
+        config(['newsletter.signup_limits.per_minute' => 100]);
         Mail::fake();
         $this->seed(EmailTemplateSeeder::class);
         NewsletterSubscriber::query()->create(['email' => 'active@example.com', 'status' => 'subscribed']);

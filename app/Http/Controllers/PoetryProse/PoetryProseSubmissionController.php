@@ -8,10 +8,13 @@ use App\Modules\PoetryProse\Actions\CreatePoetryProseSubmissionAction;
 use App\Modules\PoetryProse\Models\PoetryProseSubmission;
 use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Seo\SeoTagBuilder;
+use App\Shared\Support\Spam\FormTimeTrap;
+use App\Shared\Support\Spam\Turnstile;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -56,13 +59,15 @@ class PoetryProseSubmissionController extends Controller
         ]);
     }
 
-    public function store(Request $request, CreatePoetryProseSubmissionAction $action): RedirectResponse
+    public function store(Request $request, CreatePoetryProseSubmissionAction $action, FormTimeTrap $timeTrap, Turnstile $turnstile): RedirectResponse
     {
         // A real visitor never sees or fills in this field (see the
         // honeypot markup in poetry-prose/submit.blade.php); a bot that
         // does gets the same thank-you as a genuine submission, and
         // nothing is saved or emailed.
         if (filled($request->input('hp_website'))) {
+            $this->logDiscarded($request, 'honeypot');
+
             return redirect()->route('poetry-prose.create')->with('status', self::THANK_YOU);
         }
 
@@ -79,6 +84,24 @@ class PoetryProseSubmissionController extends Controller
 
         if ($validator->fails()) {
             return redirect()->route('poetry-prose.create')->withErrors($validator)->withInput();
+        }
+
+        // Bot screening after validation, as on Contact Us: a real visitor
+        // who gets corrected can resubmit straight away. The time trap is a
+        // silent discard; a failed Turnstile check (guests only) is shown so
+        // a person can retry. Either way nothing is saved or emailed.
+        if (! $timeTrap->passes($request->input(FormTimeTrap::FIELD), FormTimeTrap::SUBMIT_MIN_SECONDS)) {
+            $this->logDiscarded($request, 'time-trap');
+
+            return redirect()->route('poetry-prose.create')->with('status', self::THANK_YOU);
+        }
+
+        if (! $turnstile->passes($request, 'poetry_prose_submission')) {
+            $this->logDiscarded($request, 'turnstile');
+
+            return redirect()->route('poetry-prose.create')
+                ->withErrors(['turnstile' => Turnstile::FAILURE_MESSAGE])
+                ->withInput();
         }
 
         $data = $validator->validated();
@@ -109,5 +132,17 @@ class PoetryProseSubmissionController extends Controller
             'logo' => $logoMediaId ? Media::find($logoMediaId) : null,
             'general' => $general,
         ];
+    }
+
+    /**
+     * No address or content — just why, and a truncated hash of the IP so
+     * bursts from one source can be correlated (same as Contact Us).
+     */
+    private function logDiscarded(Request $request, string $reason): void
+    {
+        Log::info('Poetry/Prose submission discarded as spam', [
+            'reason' => $reason,
+            'ip_hash' => substr(hash('sha256', (string) $request->ip()), 0, 16),
+        ]);
     }
 }

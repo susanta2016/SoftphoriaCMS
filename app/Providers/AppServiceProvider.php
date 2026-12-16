@@ -40,7 +40,8 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Public submission forms (Contact Us, Inspirational Resources) per
+     * Public submission forms (Contact Us, Inspirational Resources,
+     * Poetry/Prose) per
      * visitor IP: 3 per 10 minutes and 20 per day — plenty for a real
      * person, far below what a spam bot needs. Each form has its own named
      * limiter and keys, so one form never uses up the other's allowance,
@@ -52,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
      */
     private function limitPublicFormSubmissions(): void
     {
-        foreach (['contact-submit' => 'contact', 'resource-submit' => 'resource'] as $limiter => $prefix) {
+        foreach (['contact-submit' => 'contact', 'resource-submit' => 'resource', 'poetry-submit' => 'poetry'] as $limiter => $prefix) {
             RateLimiter::for($limiter, fn (Request $request): array => [
                 Limit::perMinutes(10, 3)->by("{$prefix}-10m:".$request->ip()),
                 Limit::perDay(20)->by("{$prefix}-day:".$request->ip()),

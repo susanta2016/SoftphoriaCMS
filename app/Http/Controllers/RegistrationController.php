@@ -10,6 +10,7 @@ use App\Modules\Commerce\Services\Pricing\GlobalPricingResolver;
 use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Marketing\UtmAttribution;
 use App\Shared\Support\Seo\SeoTagBuilder;
+use App\Shared\Support\Spam\Turnstile;
 use App\Shared\Support\Users\UsernameRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -81,7 +82,9 @@ class RegistrationController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255'],
+            // No links or markup: the name is echoed in the welcome and
+            // verification emails sent to the typed-in address.
+            'name' => ['required', 'string', 'max:255', 'not_regex:/https?:\/\/|www\.|[<>]/i'],
             'username' => UsernameRules::rules(required: true),
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -90,6 +93,10 @@ class RegistrationController extends Controller
 
         if ($validator->fails()) {
             return redirect()->route('register.show')->withErrors($validator)->withInput();
+        }
+
+        if ($response = $this->failedTurnstile($request)) {
+            return $response;
         }
 
         $action->handle($validator->validated(), $utm->forUser($request->session()));
@@ -132,7 +139,9 @@ class RegistrationController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255'],
+            // No links or markup: the name is echoed in the welcome and
+            // verification emails sent to the typed-in address.
+            'name' => ['required', 'string', 'max:255', 'not_regex:/https?:\/\/|www\.|[<>]/i'],
             'username' => UsernameRules::rules(required: true, enforceUniqueness: false),
             'email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -141,6 +150,10 @@ class RegistrationController extends Controller
 
         if ($validator->fails()) {
             return redirect()->route('register.show')->withErrors($validator)->withInput();
+        }
+
+        if ($response = $this->failedTurnstile($request)) {
+            return $response;
         }
 
         try {
@@ -258,5 +271,25 @@ class RegistrationController extends Controller
             'logo' => $logoMediaId ? Media::find($logoMediaId) : null,
             'general' => $general,
         ];
+    }
+
+    /**
+     * Server-side Turnstile check shared by the free and Pro submit buttons
+     * (one form, one widget). Registration emails the typed-in address, so
+     * it is protected like the other public forms. Null = passed.
+     */
+    private function failedTurnstile(Request $request): ?RedirectResponse
+    {
+        if (app(Turnstile::class)->passes($request, 'registration', (string) $request->input('email'))) {
+            return null;
+        }
+
+        Log::info('Registration discarded: Turnstile check failed', [
+            'ip_hash' => substr(hash('sha256', (string) $request->ip()), 0, 16),
+        ]);
+
+        return redirect()->route('register.show')
+            ->withErrors(['turnstile' => Turnstile::FAILURE_MESSAGE])
+            ->withInput($request->except(['password', 'password_confirmation']));
     }
 }

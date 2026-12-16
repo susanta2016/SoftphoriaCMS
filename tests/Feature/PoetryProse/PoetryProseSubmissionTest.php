@@ -11,10 +11,12 @@ use App\Modules\PoetryProse\Filament\Resources\PoetryProseSubmissions\Pages\List
 use App\Modules\PoetryProse\Filament\Resources\PoetryProseSubmissions\Pages\ViewPoetryProseSubmission;
 use App\Modules\PoetryProse\Models\PoetryProseSubmission;
 use App\Shared\Mail\TemplatedNotificationMail;
+use App\Shared\Support\Spam\FormTimeTrap;
 use Database\Seeders\EmailTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
+use Tests\Support\PassesFormTimeTrap;
 use Tests\TestCase;
 
 /**
@@ -24,7 +26,7 @@ use Tests\TestCase;
  */
 class PoetryProseSubmissionTest extends TestCase
 {
-    use RefreshDatabase;
+    use PassesFormTimeTrap, RefreshDatabase;
 
     /**
      * @return array<string, string>
@@ -38,6 +40,7 @@ class PoetryProseSubmissionTest extends TestCase
             'category' => 'Original Poetry',
             'theme' => 'Gratitude',
             'message' => 'A poem about the morning.',
+            FormTimeTrap::FIELD => $this->formStartedToken(),
             ...$overrides,
         ];
     }

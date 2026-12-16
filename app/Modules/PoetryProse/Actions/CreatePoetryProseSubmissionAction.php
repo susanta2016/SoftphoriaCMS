@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Modules\PoetryProse\Models\PoetryProseSubmission;
 use App\Shared\Services\Notifications\TemplatedMailer;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -20,7 +21,10 @@ use Throwable;
  */
 class CreatePoetryProseSubmissionAction
 {
-    public function __construct(private readonly TemplatedMailer $mailer) {}
+    public function __construct(
+        private readonly TemplatedMailer $mailer,
+        private readonly OutboundEmailLimiter $limiter,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -46,14 +50,19 @@ class CreatePoetryProseSubmissionAction
             return;
         }
 
+        $plain = [
+            'submitter_name' => (string) $submission->name,
+            'submitter_email' => (string) $submission->email,
+            'subject' => (string) ($submission->subject ?? ''),
+            'category' => (string) $submission->category,
+        ];
+        // Visitor-typed text: escaped for the HTML part, raw for the
+        // subject and plain-text part.
+        $html = array_map(fn (string $value): string => e($value), $plain);
+
         foreach ($adminRole->users as $admin) {
             try {
-                $this->mailer->send('poetry_prose_submitted', EmailRecipientType::Admin, $admin->email, [
-                    'submitter_name' => $submission->name,
-                    'submitter_email' => $submission->email,
-                    'subject' => $submission->subject ?? '',
-                    'category' => $submission->category,
-                ]);
+                $this->mailer->send('poetry_prose_submitted', EmailRecipientType::Admin, $admin->email, $html, $plain);
             } catch (Throwable $exception) {
                 Log::warning('Poetry/Prose submission admin notification failed to send', [
                     'submission_id' => $submission->id,
@@ -66,11 +75,15 @@ class CreatePoetryProseSubmissionAction
 
     private function notifySubmitter(PoetryProseSubmission $submission): void
     {
+        // Goes to a typed-in address: capped (config/spam.php 'poetry_prose_receipt') and
+        // carries no visitor-typed content (no name, no subject), so it
+        // can't be used to relay text to a stranger.
+        if (! $this->limiter->allow('poetry_prose_receipt', $submission->email)) {
+            return;
+        }
+
         try {
-            $this->mailer->send('poetry_prose_submission_pending', EmailRecipientType::User, $submission->email, [
-                'submitter_name' => $submission->name,
-                'subject' => $submission->subject ?? '',
-            ]);
+            $this->mailer->send('poetry_prose_submission_pending', EmailRecipientType::User, $submission->email);
         } catch (Throwable $exception) {
             Log::warning('Poetry/Prose submission acknowledgement email failed to send', [
                 'submission_id' => $submission->id,

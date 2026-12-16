@@ -9,6 +9,7 @@ use App\Models\Media;
 use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Seo\SeoTagBuilder;
 use App\Shared\Support\Spam\FormTimeTrap;
+use App\Shared\Support\Spam\Turnstile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,11 +24,13 @@ use Illuminate\Support\Facades\Validator;
  *
  * Spam protection on subscribe(): the hp_website honeypot (hidden from real
  * visitors — see resources/views/components/site/newsletter-form.blade.php),
- * the FormTimeTrap time trap (same as Contact Us), per-IP limits (the
- * `newsletter-subscribe` limiter, AppServiceProvider) and per-address
- * confirmation-email caps (SubscribeToNewsletterAction). Every outcome —
- * real signup, caught bot, already subscribed, suppressed, throttled —
- * gets the same message, so the form reveals nothing about an address.
+ * the FormTimeTrap time trap (same as Contact Us), Cloudflare Turnstile
+ * verified server-side (when TURNSTILE_ENABLED), per-IP limits (the
+ * `newsletter-subscribe` limiter, AppServiceProvider) and per-address +
+ * site-wide confirmation-email caps (SubscribeToNewsletterAction). Every
+ * outcome — real signup, caught bot, already subscribed, suppressed,
+ * throttled — gets the same message, so the form reveals nothing about an
+ * address. Only a failed Turnstile check is reported, so a person can retry.
  *
  * Confirmation is two steps: GET only shows a page with a "Confirm
  * subscription" button (email scanners prefetch links; a GET must never
@@ -37,7 +40,13 @@ class NewsletterController extends Controller
 {
     public const GENERIC_SIGNUP_MESSAGE = "Thank you! If this address isn't already subscribed, you'll receive an email shortly with a link to confirm your subscription.";
 
-    public function subscribe(Request $request, SubscribeToNewsletterAction $action, FormTimeTrap $timeTrap): RedirectResponse
+    /** The Turnstile widget's data-action on the signup form. */
+    public const TURNSTILE_ACTION = 'newsletter_signup';
+
+    /** Its own error key: the footer form shares pages with other protected forms. */
+    public const TURNSTILE_ERROR_KEY = 'newsletter_turnstile';
+
+    public function subscribe(Request $request, SubscribeToNewsletterAction $action, FormTimeTrap $timeTrap, Turnstile $turnstile): RedirectResponse
     {
         // Redirects back to the footer's newsletter card specifically (not
         // just the previous page) so the message is visible immediately.
@@ -68,6 +77,19 @@ class NewsletterController extends Controller
             $this->logDiscarded($request, 'time-trap');
 
             return $silentSuccess();
+        }
+
+        // Server-side Turnstile check — the widget's token is worthless
+        // until Cloudflare confirms it (see Turnstile's docblock). Last of
+        // the checks because it is the only one that makes a network call.
+        // Unlike the silent bot traps above, a failure here tells the
+        // visitor, so a real person whose widget didn't finish can retry.
+        if (! $turnstile->passes($request, self::TURNSTILE_ACTION, (string) $validator->validated()['email'])) {
+            $this->logDiscarded($request, 'turnstile');
+
+            return redirect($target)
+                ->withErrors([self::TURNSTILE_ERROR_KEY => Turnstile::FAILURE_MESSAGE])
+                ->withInput($request->only('email'));
         }
 
         $action->handle($validator->validated()['email']);
