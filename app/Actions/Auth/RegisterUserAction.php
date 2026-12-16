@@ -8,6 +8,7 @@ use App\Enums\UserStatus;
 use App\Models\Role;
 use App\Models\User;
 use App\Shared\Services\Notifications\TemplatedMailer;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -29,7 +30,10 @@ class RegisterUserAction
 {
     use GeneratesVerificationTokens;
 
-    public function __construct(private readonly TemplatedMailer $mailer) {}
+    public function __construct(
+        private readonly TemplatedMailer $mailer,
+        private readonly OutboundEmailLimiter $limiter,
+    ) {}
 
     /**
      * @param  array{name: string, email: string, password: string}  $data
@@ -48,7 +52,12 @@ class RegisterUserAction
         // The user row is already saved above — a broken SMTP config must
         // never turn a successful signup into a 500 for the visitor.
         // verification.resend exists precisely to recover from this.
-        $this->notifyUser($user, $rawToken);
+        // Capped per address and site-wide (config/spam.php 'registration'):
+        // a capped signup still creates the account, and the member can use
+        // resend-verification later.
+        if ($this->limiter->allow('registration', $user->email)) {
+            $this->notifyUser($user, $rawToken);
+        }
         $this->notifyAdmins($user);
 
         return $user;

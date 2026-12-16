@@ -58,6 +58,10 @@
             <p id="cm-message-error" data-error-for="message" class="mt-1 hidden text-xs text-red-600"></p>
         </div>
 
+        {{-- Turnstile — verified server-side by ContactController::store(); a failed check comes back as a "turnstile" error. --}}
+        <div class="sm:col-span-2 empty:hidden"><x-turnstile :guests-only="false" :show-error="false" :action="\App\Http\Controllers\ContactController::TURNSTILE_ACTION"/></div>
+        <p data-error-for="turnstile" role="alert" class="hidden text-xs text-red-600 sm:col-span-2"></p>
+
         <p data-contact-modal-alert role="alert" class="hidden rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2"></p>
 
         <div class="flex flex-col-reverse items-center gap-3 sm:col-span-2 sm:flex-row sm:justify-between">

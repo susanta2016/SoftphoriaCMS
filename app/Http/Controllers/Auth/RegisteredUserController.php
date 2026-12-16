@@ -7,9 +7,11 @@ use App\Http\Controllers\Concerns\ResolvesSiteChrome;
 use App\Http\Controllers\Controller;
 use App\Shared\Services\Settings\SettingsRepository;
 use App\Shared\Support\Seo\SeoTagBuilder;
+use App\Shared\Support\Spam\Turnstile;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -22,11 +24,17 @@ use Illuminate\Support\Facades\Validator;
  *
  * Spam protection: the same honeypot pattern as ContactController::store()
  * (`hp_website`, hidden from real visitors via CSS). Project-wide rule:
- * every public-facing submission form gets this same honeypot.
+ * every public-facing submission form gets this same honeypot. On top:
+ * Cloudflare Turnstile (when TURNSTILE_ENABLED), no links in the name (it
+ * is echoed in the emails), and a site-wide cap on registration email
+ * (RegisterUserAction).
  */
 class RegisteredUserController extends Controller
 {
     use ResolvesSiteChrome;
+
+    /** The Turnstile widget's data-action on the registration form. */
+    public const TURNSTILE_ACTION = 'registration';
 
     public function create(SettingsRepository $settings): View
     {
@@ -46,7 +54,7 @@ class RegisteredUserController extends Controller
         ]);
     }
 
-    public function store(Request $request, RegisterUserAction $action): RedirectResponse
+    public function store(Request $request, RegisterUserAction $action, Turnstile $turnstile): RedirectResponse
     {
         // A real visitor never sees or fills in this field. A bot that
         // blindly fills every input trips it, and the request is discarded
@@ -57,13 +65,29 @@ class RegisteredUserController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255'],
+            // No links or markup: the name is echoed in the welcome and
+            // verification emails sent to the typed-in address.
+            'name' => ['required', 'string', 'max:255', 'not_regex:/https?:\/\/|www\.|[<>]/i'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'name.not_regex' => 'Please enter just your name — no links or special characters.',
         ]);
 
         if ($validator->fails()) {
             return redirect()->route('register')->withErrors($validator)->withInput($request->except('password', 'password_confirmation'));
+        }
+
+        // Server-side Turnstile check (registration emails the typed-in
+        // address). Shown, not silent, so a real person can retry.
+        if (! $turnstile->passes($request, self::TURNSTILE_ACTION, (string) $validator->validated()['email'])) {
+            Log::info('Registration discarded: Turnstile check failed', [
+                'ip_hash' => substr(hash('sha256', (string) $request->ip()), 0, 16),
+            ]);
+
+            return redirect()->route('register')
+                ->withErrors(['turnstile' => Turnstile::FAILURE_MESSAGE])
+                ->withInput($request->except('password', 'password_confirmation'));
         }
 
         $action->handle($validator->validated());

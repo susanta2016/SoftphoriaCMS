@@ -8,6 +8,7 @@ use App\Models\ContactRequest;
 use App\Models\Role;
 use App\Shared\Services\Notifications\TemplatedMailer;
 use App\Shared\Support\Contact\LeadContext;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -26,7 +27,10 @@ use Throwable;
  */
 class SubmitContactRequestAction
 {
-    public function __construct(private readonly TemplatedMailer $mailer) {}
+    public function __construct(
+        private readonly TemplatedMailer $mailer,
+        private readonly OutboundEmailLimiter $limiter,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -44,7 +48,11 @@ class SubmitContactRequestAction
         }
         $contactRequest->save();
 
-        $this->notify($contactRequest);
+        // The receipt goes to whatever address the visitor typed, so it is
+        // capped per address and site-wide (config/spam.php
+        // 'contact_receipt'). A capped submission is still saved and the
+        // admins still notified — only the receipt is skipped.
+        $this->notify($contactRequest, submitter: $this->limiter->allow('contact_receipt', $contactRequest->email));
 
         return $contactRequest;
     }
@@ -61,7 +69,7 @@ class SubmitContactRequestAction
         $result = ['sent' => 0, 'failed' => 0];
 
         if ($submitter) {
-            $this->tally($result, $this->notifySubmitter($contactRequest, $variables));
+            $this->tally($result, $this->notifySubmitter($contactRequest));
         }
 
         if ($admins) {
@@ -101,12 +109,17 @@ class SubmitContactRequestAction
     }
 
     /**
-     * @param  array<string, string>  $variables
+     * Anti-relay: the receipt goes to an address anyone can type in, so it
+     * is given NO visitor-typed values (name, subject, message, …) — only
+     * {{site_name}}, which TemplatedMailer adds itself. Otherwise a spammer
+     * could put their pitch in the message and a victim's address in the
+     * email field and have this site deliver it. The admin copy below
+     * still carries the full submission.
      */
-    private function notifySubmitter(ContactRequest $contactRequest, array $variables): bool
+    private function notifySubmitter(ContactRequest $contactRequest): bool
     {
         try {
-            $this->mailer->send('contact_form_submitted', EmailRecipientType::User, $contactRequest->email, $variables);
+            $this->mailer->send('contact_form_submitted', EmailRecipientType::User, $contactRequest->email);
 
             return true;
         } catch (Throwable $exception) {

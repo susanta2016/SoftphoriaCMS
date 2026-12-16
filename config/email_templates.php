@@ -118,11 +118,35 @@ return [
     'contact_form_submitted' => [
         'label' => 'Contact Form',
         'recipients' => ['user', 'admin'],
-        'variables' => ['name', 'email', 'phone', 'subject', 'message', 'site_name', 'page_url', 'page_title', 'lead_source', 'cta_label', 'referrer'],
-        // Admin copy only: the admin notification must carry the actual
-        // submission (the user receipt keeps the generic default/admin edits).
-        'default_subject' => ['admin' => '[{{site_name}}] New contact message from {{name}}'],
-        'default_html_body' => ['admin' => <<<'HTML'
+        // Per recipient: the submitter receipt goes to an address anyone can
+        // type, so it is given NO visitor-typed values (anti-relay —
+        // SubmitContactRequestAction); only the admin alert carries them.
+        'variables' => [
+            'user' => ['site_name'],
+            'admin' => ['name', 'email', 'phone', 'subject', 'message', 'site_name', 'page_url', 'page_title', 'lead_source', 'cta_label', 'referrer'],
+        ],
+        // The admin notification carries the actual submission; the user
+        // receipt is a plain acknowledgement.
+        'default_subject' => [
+            'user' => '{{site_name}} — We Received Your Message',
+            'admin' => '[{{site_name}}] New contact message from {{name}}',
+        ],
+        'default_text_body' => [
+            'user' => <<<'TEXT'
+                Hello,
+
+                Thank you for contacting {{site_name}}. We've received your message and will get back to you as soon as we can.
+
+                If you didn't contact us, you can safely ignore this email.
+                TEXT,
+        ],
+        'default_html_body' => [
+            'user' => <<<'HTML'
+                <p>Hello,</p>
+                <p>Thank you for contacting {{site_name}}. We've received your message and will get back to you as soon as we can.</p>
+                <p>If you didn't contact us, you can safely ignore this email.</p>
+                HTML,
+            'admin' => <<<'HTML'
             <p>New contact message on {{site_name}}.</p>
             <p><strong>Name:</strong> {{name}}<br><strong>Email:</strong> {{email}}<br><strong>Phone:</strong> {{phone}}<br><strong>Subject:</strong> {{subject}}</p>
             <p><strong>Message:</strong><br>{{message}}</p>

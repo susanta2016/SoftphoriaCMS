@@ -72,6 +72,10 @@
                 <p id="cw-message-error" data-error-for="message" class="mt-1 hidden text-xs text-red-600"></p>
             </div>
 
+            {{-- Turnstile — verified server-side by ContactController::store(); a failed check comes back as a "turnstile" error. --}}
+            <x-turnstile :guests-only="false" :show-error="false" :action="\App\Http\Controllers\ContactController::TURNSTILE_ACTION"/>
+            <p data-error-for="turnstile" role="alert" class="hidden text-xs text-red-600"></p>
+
             <p data-contact-widget-alert role="alert" class="hidden rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"></p>
 
             <button type="submit" data-contact-widget-submit class="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-accent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-accent-dark focus-visible:ring-2 focus-visible:ring-brand-accent/40 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70">

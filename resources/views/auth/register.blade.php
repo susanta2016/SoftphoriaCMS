@@ -72,6 +72,9 @@
 
                 <p style="font-size:0.8125rem;color:#6b7280;">By creating an account you agree to our <a href="/terms-of-service">Terms of Service</a> and confirm you have read our <a href="/privacy-policy">Privacy Policy</a>.</p>
 
+                {{-- Turnstile — verified server-side by RegisteredUserController::store(); its error is in the list above. --}}
+                <x-turnstile :guests-only="false" :show-error="false" :action="\App\Http\Controllers\Auth\RegisteredUserController::TURNSTILE_ACTION"/>
+
                 <button type="submit">Create Account</button>
             </form>
 

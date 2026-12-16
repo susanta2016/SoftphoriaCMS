@@ -7,6 +7,7 @@ use App\Enums\EmailRecipientType;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Shared\Services\Notifications\TemplatedMailer;
+use App\Shared\Support\Spam\OutboundEmailLimiter;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -22,7 +23,10 @@ class ResendVerificationEmailAction
 {
     use GeneratesVerificationTokens;
 
-    public function __construct(private readonly TemplatedMailer $mailer) {}
+    public function __construct(
+        private readonly TemplatedMailer $mailer,
+        private readonly OutboundEmailLimiter $limiter,
+    ) {}
 
     public function handle(string $email): void
     {
@@ -32,6 +36,13 @@ class ResendVerificationEmailAction
             ->first();
 
         if ($user === null) {
+            return;
+        }
+
+        // Per-address cooldown + daily cap and a site-wide cap (config/spam.php
+        // 'verification_resend'). Checked before a new token is issued, so a
+        // capped request keeps the previously emailed link valid.
+        if (! $this->limiter->allow('verification_resend', $user->email)) {
             return;
         }
 

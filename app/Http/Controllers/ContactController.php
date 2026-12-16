@@ -10,6 +10,7 @@ use App\Shared\Support\Contact\ContactDetailMasker;
 use App\Shared\Support\Contact\LeadContext;
 use App\Shared\Support\Seo\SeoTagBuilder;
 use App\Shared\Support\Spam\FormTimeTrap;
+use App\Shared\Support\Spam\Turnstile;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -34,7 +35,11 @@ use Illuminate\Validation\Rule;
  *   message, a fixed category list);
  * - the POST routes are throttled (see routes/web.php);
  * - senders an admin banned by IP / email / name (ContactBan) are also
- *   discarded silently.
+ *   discarded silently;
+ * - Cloudflare Turnstile, verified server-side when TURNSTILE_ENABLED
+ *   (reported, not silent, so a real person can retry);
+ * - the receipt to the typed-in address is generic (no visitor text) and
+ *   capped per address and site-wide (SubmitContactRequestAction).
  *
  * The site's own email/phone/WhatsApp are never rendered in full: pages
  * show a masked form and reveal() hands out the real value on demand (see
@@ -44,6 +49,9 @@ class ContactController extends Controller
 {
     /** Must match the <option> values in resources/views/components/site/contact-form.blade.php. */
     public const CATEGORIES = ['general', 'project', 'support', 'feedback', 'other'];
+
+    /** The Turnstile widget's data-action on every contact form (page, section, widget, popup). */
+    public const TURNSTILE_ACTION = 'contact_form';
 
     public function index(SettingsRepository $settings): View
     {
@@ -84,7 +92,7 @@ class ContactController extends Controller
      * Accept: application/json, answered with JSON so it never reloads the
      * page — see resources/views/components/site/contact-widget.blade.php).
      */
-    public function store(Request $request, SubmitContactRequestAction $action, FormTimeTrap $timeTrap): RedirectResponse|JsonResponse
+    public function store(Request $request, SubmitContactRequestAction $action, FormTimeTrap $timeTrap, Turnstile $turnstile): RedirectResponse|JsonResponse
     {
         $success = 'Thank you — your message has been received.';
         $silentSuccess = fn (): RedirectResponse|JsonResponse => $request->expectsJson()
@@ -147,6 +155,26 @@ class ContactController extends Controller
             $this->logDiscarded($request, 'time-trap');
 
             return $silentSuccess();
+        }
+
+        // Server-side Turnstile check (guests, and members writing from a
+        // different address — see Turnstile::passes()). Last because it is
+        // the only check that makes a network call. A failure is shown, so a
+        // real person whose widget did not finish can retry; nothing is
+        // saved or emailed.
+        if (! $turnstile->passes($request, self::TURNSTILE_ACTION, (string) $validator->validated()['email'])) {
+            $this->logDiscarded($request, 'turnstile');
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => Turnstile::FAILURE_MESSAGE,
+                    'errors' => ['turnstile' => [Turnstile::FAILURE_MESSAGE]],
+                ], 422);
+            }
+
+            return redirect()->route('contact.index')
+                ->withErrors(['turnstile' => Turnstile::FAILURE_MESSAGE])
+                ->withInput();
         }
 
         $action->handle($validator->validated(), $request->ip(), $request->userAgent(), LeadContext::fromRequest($request));

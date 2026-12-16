@@ -1,7 +1,7 @@
 {{--
     Inline newsletter signup for blog pages — posts to the same
-    route('newsletter.subscribe') as the footer form (honeypot and time trap
-    included).
+    route('newsletter.subscribe') as the footer form (honeypot, time trap
+    and Turnstile included).
     Only rendered when the Newsletter Signup feature and Blog Settings'
     newsletter box are both on.
 --}}
@@ -31,6 +31,9 @@
                     <x-site.arrow class="h-4 w-4"/>
                 </button>
             </div>
+
+            {{-- Turnstile — verified server-side by NewsletterController. Errors show at the footer form, where the redirect lands. --}}
+            <x-turnstile class="mt-3" :guests-only="false" :show-error="false" :action="\App\Http\Controllers\NewsletterController::TURNSTILE_ACTION"/>
         </form>
     </div>
 </section>

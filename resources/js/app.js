@@ -379,6 +379,136 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+// Cloudflare Turnstile on the public forms that email a typed-in address
+// (resources/views/components/turnstile.blade.php; verified server-side by
+// App\Shared\Support\Spam\Turnstile). A page can carry several protected
+// forms (footer newsletter, contact widget, contact popup, page form), so
+// nothing is loaded up front: Cloudflare's script is fetched and a form's
+// widget rendered the first time the visitor points at or focuses that
+// form. A submit is held until the widget's one-time token is ready; the
+// fetch()-based contact widget and popup call resetTurnstile() after each
+// request, since a token can only be used once.
+const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=softphoriaTurnstileLoaded';
+const TURNSTILE_WAIT_MS = 30000;
+const turnstileWidgets = new WeakMap(); // placeholder element -> { id, token, waiters }
+let turnstileApi = null;
+
+const loadTurnstile = () => {
+    turnstileApi ??= new Promise((resolve, reject) => {
+        window.softphoriaTurnstileLoaded = () => resolve(window.turnstile);
+        const script = document.createElement('script');
+        script.src = TURNSTILE_SCRIPT;
+        script.async = true;
+        script.onerror = () => {
+            turnstileApi = null;
+            reject(new Error('Turnstile failed to load'));
+        };
+        document.head.appendChild(script);
+    });
+
+    return turnstileApi;
+};
+
+const turnstileFor = (form) => form?.querySelector('[data-turnstile]') ?? null;
+
+const settleTurnstile = (state, token) => {
+    state.token = token;
+    state.waiters.splice(0).forEach((resolve) => resolve(token));
+};
+
+const renderTurnstile = async (el) => {
+    if (turnstileWidgets.has(el)) return turnstileWidgets.get(el);
+
+    const state = { id: null, token: '', waiters: [] };
+    turnstileWidgets.set(el, state);
+
+    try {
+        const turnstile = await loadTurnstile();
+        state.id = turnstile.render(el, {
+            sitekey: el.dataset.sitekey,
+            action: el.dataset.action,
+            appearance: 'interaction-only',
+            size: 'flexible',
+            callback: (token) => settleTurnstile(state, token),
+            'expired-callback': () => { state.token = ''; },
+            'error-callback': () => {
+                // Let a held submit through: the server then answers with
+                // "couldn't verify", which the visitor can act on.
+                settleTurnstile(state, '');
+                return true;
+            },
+        });
+    } catch {
+        settleTurnstile(state, '');
+    }
+
+    return state;
+};
+
+const turnstileToken = async (el) => {
+    const state = await renderTurnstile(el);
+    if (state.token) return state.token;
+
+    return new Promise((resolve) => {
+        state.waiters.push(resolve);
+        setTimeout(() => resolve(''), TURNSTILE_WAIT_MS);
+    });
+};
+
+// A token is single-use: after a fetch() submission, get a fresh one.
+function resetTurnstile(form) {
+    const state = turnstileWidgets.get(turnstileFor(form));
+    if (!state || state.id === null || !window.turnstile) return;
+
+    state.token = '';
+    window.turnstile.reset(state.id);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-turnstile]').forEach((el) => {
+        const form = el.closest('form');
+        if (!form) return;
+
+        const start = () => renderTurnstile(el);
+        ['focusin', 'pointerenter', 'touchstart'].forEach((type) => form.addEventListener(type, start, { once: true, passive: true }));
+    });
+
+    // Back/forward cache: a restored page may hold a token already spent.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) document.querySelectorAll('[data-turnstile]').forEach((el) => resetTurnstile(el.closest('form')));
+    });
+});
+
+// Capture phase on document runs before the forms' own submit handlers, so
+// a submit without a token never reaches them: it is held, then re-sent
+// once the token is ready (or the wait gives up, for the server to answer).
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    const el = turnstileFor(form);
+    if (!el || form.dataset.turnstilePass === 'true') return;
+
+    const state = turnstileWidgets.get(el);
+    if (state?.token) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    if (form.dataset.turnstileWaiting === 'true') return;
+    form.dataset.turnstileWaiting = 'true';
+
+    const submitter = event.submitter && form.contains(event.submitter) ? event.submitter : undefined;
+
+    try {
+        const token = await turnstileToken(el);
+        if (!token) form.dataset.turnstilePass = 'true';
+    } finally {
+        delete form.dataset.turnstileWaiting;
+    }
+
+    form.requestSubmit(submitter);
+    delete form.dataset.turnstilePass;
+}, true);
+
 // Site-wide Contact Us widget (resources/views/components/site/contact-widget.blade.php).
 // Hover opens it on mouse devices; a click on the tab pins it open (and is
 // the only way on touch). It stays open while the visitor is using the form,
@@ -544,6 +674,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showAlert('Could not reach the server — please check your connection and try again.');
         } finally {
             setBusy(false);
+            resetTurnstile(form);
         }
     });
 
@@ -996,6 +1127,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } finally {
             submit.disabled = false;
             spinner.classList.add('hidden');
+            resetTurnstile(form);
         }
     });
 });

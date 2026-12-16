@@ -171,6 +171,9 @@
                             @error('email')
                                 <p class="mt-2 text-xs text-red-300">{{ $message }}</p>
                             @enderror
+
+                            {{-- Turnstile — verified server-side by NewsletterController. --}}
+                            <x-turnstile class="mt-3" :guests-only="false" error-class="text-red-300" :action="\App\Http\Controllers\NewsletterController::TURNSTILE_ACTION" :error-key="\App\Http\Controllers\NewsletterController::TURNSTILE_ERROR_KEY"/>
                         </form>
                     @endif
                     @endif
