@@ -4,7 +4,6 @@ use App\Actions\Page\ResolvePageRedirectAction;
 use App\Http\Controllers\Account\PasswordController as AccountPasswordController;
 use App\Http\Controllers\Account\ProfileController as AccountProfileController;
 use App\Http\Controllers\AdsTxtController;
-use App\Http\Controllers\GuideController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -14,6 +13,7 @@ use App\Http\Controllers\Blog\BlogCommentController;
 use App\Http\Controllers\Blog\BlogController;
 use App\Http\Controllers\Blog\BlogReactionController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\GuideController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Media\PublicHeroVideoStreamController;
 use App\Http\Controllers\Media\StreamMediaController;
@@ -232,6 +232,16 @@ Route::prefix('blog')->name('blog.')->middleware('feature:blog.posts')->group(fu
             ->name('reactions.toggle');
     });
 });
+
+// Legacy WordPress-era URLs that Google still crawls (Search Console
+// "Not found (404)"/"Crawled - not indexed"). Only the multi-segment ones
+// live here (no CMS page can have these paths); single-slug ones such as
+// /contact-us are in ResolvePageRedirectAction::LEGACY_PATHS so a live Page
+// with that slug is never shadowed.
+Route::permanentRedirect('/comments/feed', '/blog/feed');
+Route::permanentRedirect('/author/{any}', '/about')->where('any', '.*');
+Route::permanentRedirect('/author/{any}', '/about')->where('any', '.*');
+Route::permanentRedirect('/category/{any}', '/blog')->where('any', '.*');
 
 // Public CMS page viewer (Stage D) — kept last so it never shadows a more
 // specific route above; PageController itself 404s anything not published.

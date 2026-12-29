@@ -119,6 +119,7 @@ class BlogController extends Controller
                 'canonical' => $this->canonical($category->url(), $posts->currentPage()),
                 'force_canonical' => $posts->currentPage() > 1,
                 'type' => 'website',
+                'robots' => $posts->total() < BlogCategory::MIN_INDEXABLE_POSTS ? 'noindex, follow' : null,
                 'structured_data' => SchemaOrg::collectionPage($category->name, $category->url(), [
                     ['Blog', route('blog.index')],
                     [$category->name, $category->url()],

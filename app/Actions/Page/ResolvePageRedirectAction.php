@@ -20,6 +20,20 @@ use Illuminate\Http\RedirectResponse;
  */
 class ResolvePageRedirectAction
 {
+    /**
+     * WordPress-era single-slug URLs Google still crawls (Search Console
+     * "Not found (404)" / "Crawled - not indexed"), mapped to their current
+     * equivalents. Consulted last, so a live Page or an admin page_redirects
+     * row with the same slug always wins.
+     */
+    public const array LEGACY_PATHS = [
+        'contact-us' => '/contact',
+        'about-us' => '/about',
+        'solutions' => '/services',
+        'references' => '/portfolio',
+        'feed' => '/blog/feed',
+    ];
+
     public function handle(string $oldSlug): ?RedirectResponse
     {
         $redirect = PageRedirect::query()
@@ -28,7 +42,7 @@ class ResolvePageRedirectAction
             ->first();
 
         if (! $redirect) {
-            return null;
+            return isset(self::LEGACY_PATHS[$oldSlug]) ? redirect(self::LEGACY_PATHS[$oldSlug], 301) : null;
         }
 
         $page = $redirect->page;

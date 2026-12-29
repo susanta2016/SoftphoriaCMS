@@ -170,6 +170,8 @@ class SitemapController extends Controller
                 ->whereIn('id', $posts->pluck('blog_category_id')->filter()->unique())
                 ->get()
                 ->reject($excluded)
+                ->reject(fn (BlogCategory $category): bool => blank($category->seo?->robots)
+                    && $posts->where('blog_category_id', $category->id)->count() < BlogCategory::MIN_INDEXABLE_POSTS)
                 ->map(fn (BlogCategory $category): array => [
                     'loc' => $category->url(),
                     'lastmod' => $posts->where('blog_category_id', $category->id)->max('updated_at'),

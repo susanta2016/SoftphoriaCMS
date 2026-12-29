@@ -16,6 +16,14 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 #[Fillable(['name', 'slug', 'description', 'sort_order', 'created_by', 'updated_by'])]
 class BlogCategory extends Model
 {
+    /**
+     * An archive with fewer live posts than this is thin (it repeats the
+     * post cards already on /blog), so it renders noindex, follow and stays
+     * out of the sitemap. An admin-set Robots value on the category's SEO
+     * tab still wins.
+     */
+    public const int MIN_INDEXABLE_POSTS = 3;
+
     public function getRouteKeyName(): string
     {
         return 'slug';

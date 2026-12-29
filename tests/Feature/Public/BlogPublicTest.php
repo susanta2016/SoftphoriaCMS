@@ -80,6 +80,8 @@ class BlogPublicTest extends TestCase
     {
         $category = $this->category('Cloud');
         $post = $this->livePost(['title' => 'In Cloud', 'blog_category_id' => $category->id]);
+        $this->livePost(['title' => 'Cloud Two', 'blog_category_id' => $category->id]);
+        $this->livePost(['title' => 'Cloud Three', 'blog_category_id' => $category->id]);
         $this->livePost(['title' => 'Elsewhere']);
         $tag = BlogTag::query()->create(['name' => 'Laravel', 'slug' => 'laravel']);
         $post->tags()->attach($tag);
@@ -95,6 +97,29 @@ class BlogPublicTest extends TestCase
             ->assertOk()
             ->assertSee('In Cloud')
             ->assertSee('name="robots" content="noindex, follow"', false);
+    }
+
+    public function test_thin_category_archives_are_noindexed_and_left_out_of_the_sitemap(): void
+    {
+        $thin = $this->category('Thin');
+        $this->livePost(['title' => 'Only One', 'slug' => 'only-one', 'blog_category_id' => $thin->id]);
+
+        $override = $this->category('Override');
+        $this->livePost(['slug' => 'override-post', 'blog_category_id' => $override->id]);
+        $override->seo()->create(['robots' => 'index, follow']);
+
+        $this->get('/blog/category/thin')
+            ->assertOk()
+            ->assertSee('Only One')
+            ->assertSee('name="robots" content="noindex, follow"', false);
+
+        $this->get('/blog/category/override')
+            ->assertSee('name="robots" content="index, follow"', false);
+
+        $this->get('/sitemap.xml')
+            ->assertSee(url('/blog/only-one'), false)
+            ->assertDontSee(url('/blog/category/thin'), false)
+            ->assertSee(url('/blog/category/override'), false);
     }
 
     public function test_search_filters_and_is_noindexed(): void
@@ -143,6 +168,8 @@ class BlogPublicTest extends TestCase
     {
         $category = $this->category('Cloud');
         $this->livePost(['slug' => 'indexed', 'blog_category_id' => $category->id]);
+        $this->livePost(['slug' => 'indexed-2', 'blog_category_id' => $category->id]);
+        $this->livePost(['slug' => 'indexed-3', 'blog_category_id' => $category->id]);
         $hidden = $this->livePost(['slug' => 'hidden']);
         $hidden->seo()->create(['robots' => 'noindex, follow']);
         $this->livePost(['slug' => 'draft', 'status' => BlogPostStatus::Draft]);
